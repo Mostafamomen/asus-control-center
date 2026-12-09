@@ -23,6 +23,7 @@
 #include "probe/probe.h"
 #include "probe/desktop.h"
 #include "probe/devs.h"
+#include "probe/gpudev.h"
 #include "probe/battery.h"
 #include "probe/dmi.h"
 #include "probe/hwmon.h"
@@ -584,6 +585,101 @@ unit_checks (void)
   expect (acc_touchpad_available ()
           || acc_touchpad_backend ()[0] == '\0',
           "the touchpad reports a backend or reports none");
+
+  g_print ("the helper whitelist, verb by verb\n");
+  {
+    const gchar *const *acts = acc_command_helper_actions ();
+    expect (acts && acts[0] && acts[1] && acts[2] && acts[3] && acts[4]
+            && acts[5] == NULL, "exactly the five helper verbs are listed");
+    expect (acc_command_helper_value_ok ("set-perf", "quiet")
+            && acc_command_helper_value_ok ("set-perf", "balanced")
+            && acc_command_helper_value_ok ("set-perf", "performance"),
+            "the three profiles are allowed");
+    expect (!acc_command_helper_value_ok ("set-perf", "turbo"),
+            "an unknown profile is refused");
+    expect (acc_command_helper_value_ok ("set-charge-mode", "0")
+            && acc_command_helper_value_ok ("set-charge-mode", "2"),
+            "the three charging policies are allowed");
+    expect (!acc_command_helper_value_ok ("set-charge-mode", "3"),
+            "an unknown charging policy is refused");
+    expect (acc_command_helper_value_ok ("set-gpu-mux", "0")
+            && acc_command_helper_value_ok ("set-gpu-mux", "1"),
+            "both MUX values are allowed");
+    expect (!acc_command_helper_value_ok ("set-gpu-mux", "2"),
+            "an unknown MUX value is refused");
+    expect (acc_command_helper_value_ok ("set-kbd", "3")
+            && !acc_command_helper_value_ok ("set-kbd", "4"),
+            "keyboard levels stop at 3");
+    expect (!acc_command_helper_value_ok (NULL, "0")
+            && !acc_command_helper_value_ok ("set-charge", NULL),
+            "a NULL action or value is refused");
+  }
+
+  g_print ("the argument rules, kind by kind\n");
+  expect (!acc_command_arg_ok (ACC_CMD_SERVICE_ACTIVE, NULL),
+          "a command with a slot refuses a NULL argument");
+  expect (!acc_command_arg_ok (ACC_CMD_SERVICE_ACTIVE, ""),
+          "a command with a slot refuses an empty argument");
+  expect (acc_command_arg_ok
+            (ACC_CMD_JOURNAL_MUX, "e396355b-164b-47ac-bbfe-64007bfaf33c"),
+          "a boot id is allowed");
+  expect (!acc_command_arg_ok (ACC_CMD_JOURNAL_MUX, "not a boot id"),
+          "a boot id with spaces and words is refused");
+  expect (acc_command_arg_ok (ACC_CMD_NL_KDE_SET, "true")
+          && acc_command_arg_ok (ACC_CMD_NL_KDE_SET, "false"),
+          "the night-light bool accepts true and false");
+  expect (!acc_command_arg_ok (ACC_CMD_NL_KDE_SET, "1"),
+          "the night-light bool refuses 1");
+  expect (!acc_command_arg_ok (ACC_CMD_PACKAGE_UPDATES, "x"),
+          "a command without a slot refuses an argument");
+
+  g_print ("the argv builder, for the kept commands\n");
+  {
+    gchar *err = NULL;
+    gchar **argv = acc_command_argv
+      (ACC_CMD_JOURNAL_MUX, "e396355b-164b-47ac-bbfe-64007bfaf33c", &err);
+    if (argv)
+      {
+        gboolean stripped = FALSE;
+        for (int i = 0; argv[i]; i++)
+          if (g_strcmp0 (argv[i], "e396355b164b47acbbfe64007bfaf33c") == 0)
+            stripped = TRUE;
+        expect (stripped, "the journal gets the boot id without dashes");
+      }
+    else
+      expect (g_strcmp0 (err, "journalctl is not installed") == 0,
+              "a missing program is reported, not guessed");
+    g_strfreev (argv);
+    g_free (err);
+  }
+  {
+    gchar *err = NULL;
+    gchar **argv = acc_command_argv (ACC_CMD_SERVICE_ACTIVE, "sshd", &err);
+    expect (argv == NULL, "an invalid service builds no argv at all");
+    g_strfreev (argv);
+    g_free (err);
+  }
+  expect (acc_command_id ((AccCommand) ACC_CMD_COUNT) == NULL,
+          "one past the last command has no id");
+  expect (acc_command_id ((AccCommand) 9999) == NULL,
+          "an out-of-range command has no id");
+
+  g_print ("the display output summary\n");
+  {
+    DisplayOut o;
+    memset (&o, 0, sizeof o);
+    g_strlcpy (o.connector, "card0-eDP-1", sizeof o.connector);
+    g_strlcpy (o.status, "connected", sizeof o.status);
+    o.enabled = TRUE;
+    o.mode_count = 2;
+    o.modes = g_strdup ("2880x1620\n1920x1080");
+    gchar *sum = display_out_summary (&o);
+    expect (sum && strstr (sum, "connected") && strstr (sum, "enabled")
+            && strstr (sum, "2 modes") && strstr (sum, "2880x1620"),
+            "status, enabled, count and preferred mode are all present");
+    g_free (sum);
+    g_free (o.modes);
+  }
 
   g_print ("\n%d failure(s)\n", s_fail);
   return s_fail;
