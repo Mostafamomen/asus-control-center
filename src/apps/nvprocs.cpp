@@ -165,11 +165,11 @@ nvprocs_free (GPtrArray *p)
 GPtrArray *
 nvprocs_read (void)
 {
-  /* the /proc walk is not free: cache the snapshot for five seconds */
+  /* the /proc walk and nvidia-smi are not free: cache the snapshot for ten seconds */
   static GPtrArray *cache = NULL;
   static gint64 at = 0;
   gint64 now = g_get_monotonic_time ();
-  if (!cache || now - at > 5 * G_USEC_PER_SEC)
+  if (!cache || now - at > 10 * G_USEC_PER_SEC)
     {
       nvprocs_free (cache);
       cache = build_procs ();

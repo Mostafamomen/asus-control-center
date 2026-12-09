@@ -19,6 +19,7 @@ typedef struct
 } CpuInfo;
 
 void cpuinfo_read (CpuInfo *out);
+void cpuinfo_invalidate (void);
 
 G_END_DECLS
 #endif

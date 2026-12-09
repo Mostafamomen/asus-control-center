@@ -6,6 +6,7 @@
  * states are re-read every refresh and after every user action.
  */
 #include "pages.h"
+#include "controls.h"
 #include "ring.h"
 #include "theme.h"
 #include "mcui.h"
@@ -1659,6 +1660,15 @@ acc_page_settings (AccUI *u)
   return w_page_titled (c, ACC_T_GRP_GEN);
 }
 
+/* a Controls group that is not on screen keeps its last values; the refresh
+ * only touches the visible group (and is re-run when the user switches). */
+static gboolean
+group_visible (const gchar *name)
+{
+  const gchar *tab = acc_controls_tab ();
+  return !tab || g_strcmp0 (tab, name) == 0;
+}
+
 void
 acc_page_refresh (AccUI *u)
 {
@@ -1667,7 +1677,7 @@ acc_page_refresh (AccUI *u)
   (void) u;
 
   /* battery page */
-  if (f_bat_status)
+  if (f_bat_status && group_visible ("battery"))
     {
       BatInfo b;
       battery_read (&b);
@@ -1728,7 +1738,7 @@ acc_page_refresh (AccUI *u)
     }
 
   /* gpu page */
-  if (f_gpu_name)
+  if (f_gpu_name && group_visible ("gpu"))
     {
       GpuInfo g;
       gpu_read (&g);
@@ -1966,7 +1976,7 @@ acc_page_refresh (AccUI *u)
     }
 
   /* display page */
-  if (f_dsp_res)
+  if (f_dsp_res && group_visible ("display"))
     {
       DispInfo d;
       display_read (&d);
@@ -2031,7 +2041,7 @@ acc_page_refresh (AccUI *u)
     }
 
   /* perf page */
-  if (f_fan_cpu)
+  if (f_fan_cpu && group_visible ("performance"))
     {
       HwInfo h;
       hwmon_read (&h);
@@ -2056,12 +2066,13 @@ acc_page_refresh (AccUI *u)
     }
 
   /* the same live profile feeds the CPU-priority selector on the GPU page,
-   * so sync captions and radios whichever page is currently built */
-  prof_refresh ();
+   * so sync captions and radios whichever of the two pages is visible */
+  if (group_visible ("performance") || group_visible ("gpu"))
+    prof_refresh ();
 
   /* keyboard backlight: honest level read from the LED class device; the
    * four level cards are disabled when this unit has no such LED */
-  if (f_kbd_cur)
+  if (f_kbd_cur && group_visible ("keyboard"))
     {
       gchar *kf = acc_dev_kbd_led_file ();
       gint lvl = kf ? acc_read_int (kf, -1) : -1;
@@ -2117,9 +2128,12 @@ acc_page_refresh (AccUI *u)
       g_free (text);
     }
 
-  acc_monitor_refresh ();
-  acc_battery_center_refresh ();
-  acc_gpu_center_refresh ();
+  if (group_visible ("performance"))
+    acc_monitor_refresh ();
+  if (group_visible ("battery"))
+    acc_battery_center_refresh ();
+  if (group_visible ("gpu"))
+    acc_gpu_center_refresh ();
 
   s_sync = FALSE;
 }

@@ -4,30 +4,7 @@
 #include "hwmon.h"
 #include "probe.h"
 
-static gchar *
-find_hwmon_by_name (const gchar *want)
-{
-  GDir *d = g_dir_open ("/sys/class/hwmon", 0, NULL);
-  if (!d)
-    return NULL;
-  const gchar *n;
-  gchar *ret = NULL;
-  while ((n = g_dir_read_name (d)) != NULL)
-    {
-      gchar *np = g_build_filename ("/sys/class/hwmon", n, "name", NULL);
-      gchar *nm = acc_read_trim (np);
-      g_free (np);
-      if (nm && strcmp (nm, want) == 0)
-        ret = g_build_filename ("/sys/class/hwmon", n, NULL);
-      g_free (nm);
-      if (ret)
-        break;
-    }
-  g_dir_close (d);
-  return ret;
-}
-
-gdouble
+static gdouble
 hwmon_max_temp_dir (const gchar *dir)
 {
   if (!dir)
@@ -96,25 +73,86 @@ board_temp (void)
   return ret;
 }
 
-void
-hwmon_read (HwInfo *o)
+static void
+hwmon_read_uncached (HwInfo *o)
 {
   memset (o, 0, sizeof *o);
   o->fan_cpu = o->fan_gpu = -1;
   o->t_cpu = o->t_nvme = o->t_board = -1;
 
-  gchar *asus = find_hwmon_by_name ("asus");
+  /* one pass over /sys/class/hwmon for every device we need */
+  gchar *asus = NULL, *ct = NULL, *nv = NULL;
+  GDir *d = g_dir_open ("/sys/class/hwmon", 0, NULL);
+  if (d)
+    {
+      const gchar *n;
+      while ((n = g_dir_read_name (d)))
+        {
+          gchar *np = g_build_filename ("/sys/class/hwmon", n, "name", NULL);
+          gchar *nm = acc_read_trim (np);
+          g_free (np);
+          if (!nm)
+            continue;
+          if (!asus && strcmp (nm, "asus") == 0)
+            asus = g_build_filename ("/sys/class/hwmon", n, NULL);
+          else if (!ct && strcmp (nm, "coretemp") == 0)
+            ct = g_build_filename ("/sys/class/hwmon", n, NULL);
+          else if (!nv && strcmp (nm, "nvme") == 0)
+            nv = g_build_filename ("/sys/class/hwmon", n, NULL);
+          g_free (nm);
+        }
+      g_dir_close (d);
+    }
+
   if (asus)
     o->fans_ok = TRUE;
   o->fan_cpu = fan_rpm (asus, "fan1");
   o->fan_gpu = fan_rpm (asus, "fan2");
   g_free (asus);
 
-  gchar *ct = find_hwmon_by_name ("coretemp");
-  o->t_cpu = hwmon_max_temp_dir (ct);
+  /* Temperatures are the expensive part (dozens of coretemp inputs). They
+   * move slowly, so they are re-read every 3 s while the fans stay live. */
+  static gdouble s_tcpu = -1, s_tnvme = -1, s_tboard = -1;
+  static gint64  s_temp_at = 0;
+  gint64 now = g_get_monotonic_time ();
+  if (s_temp_at == 0 || now - s_temp_at >= 3 * G_USEC_PER_SEC)
+    {
+      s_tcpu = hwmon_max_temp_dir (ct);
+      s_tnvme = hwmon_max_temp_dir (nv);
+      s_tboard = board_temp ();
+      s_temp_at = now;
+    }
+  o->t_cpu = s_tcpu;
+  o->t_nvme = s_tnvme;
+  o->t_board = s_tboard;
   g_free (ct);
-  gchar *nv = find_hwmon_by_name ("nvme");
-  o->t_nvme = hwmon_max_temp_dir (nv);
   g_free (nv);
-  o->t_board = board_temp ();
+}
+
+/* The sensor walk is the most expensive read in a refresh (~26 ms on this
+ * machine: dozens of sysfs files across every hwmon device). A 500 ms
+ * cache is shorter than the 2 s refresh, so every tick still reads fresh
+ * values, while the several callers inside one tick share one walk. */
+static HwInfo  s_cache;
+static gint64  s_cache_at = 0;
+#define HWMON_TTL_US (500 * 1000)
+
+void
+hwmon_invalidate (void)
+{
+  s_cache_at = 0;
+}
+
+void
+hwmon_read (HwInfo *o)
+{
+  gint64 now = g_get_monotonic_time ();
+  if (s_cache_at && now - s_cache_at < HWMON_TTL_US)
+    {
+      *o = s_cache;
+      return;
+    }
+  hwmon_read_uncached (&s_cache);
+  s_cache_at = now;
+  *o = s_cache;
 }

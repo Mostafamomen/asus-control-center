@@ -225,3 +225,53 @@ exercised.
 - `src/main.cpp` - extended `unit_checks()` (test suite).
 - `AUDIT_REPORT.md` - this document.
 - No shipping behaviour was changed.
+
+---
+
+## Addendum - efficiency batch (implemented on request after the audit)
+
+The efficiency part of stage D was implemented after the audit commit, while
+stages D (full snapshot refactor) and F (page split) were explicitly not
+requested. Nothing here changes what a control does.
+
+Changes:
+
+- **Refresh only the visible Controls group.** `pages.cpp` guards each
+  group's refresh with `group_visible()`; switching groups triggers one
+  immediate refresh (`controls.cpp`).
+- **Pause the refresh while the window is hidden** (`window.cpp`), keeping
+  the first refresh after each window build.
+- **Short-lived probe caches** (500 ms, shorter than the 2 s tick, so every
+  tick still reads fresh values): `hwmon_read` and `cpuinfo_read`, plus a
+  one-pass hwmon directory lookup.
+- **Temperature read every 3 s** (fans stay live): the coretemp walk was the
+  single most expensive sensor read.
+- **Static data read once:** CPU topology, hardware max frequency.
+- **`gpu_peek()`:** the System Monitor displays a fresh GPU value when one is
+  known but never spawns `nvidia-smi` itself.
+- **`nvidia-smi` telemetry cache 2 s -> 3 s**; the NVIDIA process list is
+  cached 10 s.
+
+Measured cost of one refresh (cold caches, ticks 700 ms apart, sum of the
+call durations - a first benchmark that measured the gaps was discarded):
+
+| Controls group | before | after |
+|---|---|---|
+| Battery care | ~124 ms | ~6 ms |
+| Display | ~124 ms | ~1.4 ms |
+| Performance | ~124 ms | ~30 ms |
+| Graphics | ~124 ms | ~60 ms |
+
+Every group used to pay the full cost on every tick because all pages were
+refreshed. What remains on Graphics is live NVIDIA telemetry (`nvidia-smi`
+spawn), asusd property reads and the dGPU power scan; on Performance it is
+the sensor walk and asusd. Those are D-Bus/sysfs round trips, not redundant
+work.
+
+Files: `src/probe/hwmon.{h,cpp}`, `src/probe/cpuinfo.{h,cpp}`,
+`src/probe/gpu.{h,cpp}`, `src/ui/pages.cpp`, `src/ui/controls.cpp`,
+`src/ui/monitor.cpp`, `src/ui/window.cpp`, `src/apps/nvprocs.cpp`.
+
+Verification: clean build, `--check` 0 failures, `--self-test` reads fans and
+temperatures, EN + real AR/RTL GUI dumps, theme/language rebuild toggles all
+exit 0.

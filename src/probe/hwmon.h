@@ -18,7 +18,9 @@ typedef struct
 } HwInfo;
 
 void hwmon_read (HwInfo *out);
-gdouble hwmon_max_temp_dir (const gchar *hwmon_dir);
+
+/* Drop the short-lived cache (used after a change that must be seen now). */
+void hwmon_invalidate (void);
 
 G_END_DECLS
 #endif

@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SMI_CACHE_US (2 * G_USEC_PER_SEC)
+#define SMI_CACHE_US (3 * G_USEC_PER_SEC)
 
 /* ------------------------------------------------------------ vendor ---- */
 static AccGpuVendor s_vendor = ACC_GPU_UNKNOWN;
@@ -346,23 +346,35 @@ gpu_read_uncached (GpuInfo *o)
     }
 }
 
+static GpuInfo s_gpu_cache;
+static gint64  s_gpu_stamp = 0;
+
+gboolean
+gpu_peek (GpuInfo *o)
+{
+  if (!o)
+    return FALSE;
+  gint64 now = g_get_monotonic_time ();
+  if (s_gpu_stamp == 0 || now - s_gpu_stamp >= SMI_CACHE_US)
+    return FALSE;
+  *o = s_gpu_cache;
+  return TRUE;
+}
+
 void
 gpu_read (GpuInfo *o)
 {
-  static GpuInfo cache;
-  static gint64  stamp = 0;
-
   if (!o)
     return;
 
   gint64 now = g_get_monotonic_time ();
-  if (stamp != 0 && now - stamp < SMI_CACHE_US)
+  if (s_gpu_stamp != 0 && now - s_gpu_stamp < SMI_CACHE_US)
     {
-      *o = cache;
+      *o = s_gpu_cache;
       return;
     }
 
-  gpu_read_uncached (&cache);
-  stamp = now;
-  *o = cache;
+  gpu_read_uncached (&s_gpu_cache);
+  s_gpu_stamp = now;
+  *o = s_gpu_cache;
 }

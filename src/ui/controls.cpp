@@ -77,6 +77,9 @@ acc_controls_select (const gchar *page)
       if (g_strcmp0 (name, s_pages[i]) != 0)
         continue;
       gtk_stack_set_visible_child_name (s_stack, s_pages[i]);
+      /* the hidden pages are not refreshed; make the shown one current */
+      if (acc_ui_root ())
+        acc_ui_refresh ();
       return TRUE;
     }
   return FALSE;

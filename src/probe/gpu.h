@@ -43,6 +43,10 @@ typedef enum
  * nvidia-smi several times per tick. */
 void gpu_read (GpuInfo *out);
 
+/* The last snapshot, but only when it is still fresh: never spawns
+ * nvidia-smi. Pages that merely display GPU usage use this. */
+gboolean gpu_peek (GpuInfo *out);
+
 /* discrete GPU first, then whatever display controller exists */
 AccGpuVendor gpu_vendor (void);
 
