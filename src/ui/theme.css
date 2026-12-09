@@ -506,6 +506,9 @@ headerbar button { color: #0B1722; }
  * follows the text direction), never a second navigation system */
 .acnav > row.navchild { min-height: 31px; }
 .acnav > row.navchild label { font-size: 12px; }
+/* application library rows */
+.approw { padding: 4px 10px; border-radius: 8px; }
+.approw:hover { background: rgba(8, 145, 178, 0.07); }
 .navgroup { color: #7B909E; letter-spacing: 0.7px; font-size: 10px; }
 .userchip { border-top: 1px solid #E3ECF3; }
 .userchip image { color: #0891B2; }

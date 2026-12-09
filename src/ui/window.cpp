@@ -66,7 +66,7 @@ static gboolean   s_collapsed = FALSE;
 /* nested Controls navigation: the parent row expands/collapses the six
  * category rows underneath it. The rows themselves never rebuild a page;
  * they only switch the visible child of the Controls stack. */
-#define CTRL_GROUPS 6
+#define CTRL_GROUPS 8
 static GtkWidget *g_ctrl_parent = NULL;
 static GtkWidget *g_ctrl_arrow = NULL;
 static GtkWidget *g_ctrl_rows[CTRL_GROUPS];
@@ -673,6 +673,9 @@ acc_ui_boot (GtkApplication *app)
       { "display-brightness-symbolic", ACC_T_TAB_DISP, "display"     },
       { "input-keyboard-symbolic",     ACC_T_KBD,      "keyboard"    },
       { "input-touchpad-symbolic",     ACC_T_TOUCHPAD, "touchpad"    },
+      { "system-file-manager-symbolic", ACC_T_APP_LIBRARY, "apps"      },
+      { "preferences-desktop-peripherals-symbolic",
+        ACC_T_DEVICE_CENTER, "device" },
     };
     for (guint i = 0; i < G_N_ELEMENTS (groups); i++)
       {

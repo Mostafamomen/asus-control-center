@@ -260,6 +260,14 @@ static const gchar *const EN[] = {
   "Laptop model", "ASUS laptop", "ASUS kernel interfaces",
   "Polkit policy", "Desktop environment", "Native install",
   "Full hardware snapshot", "Sandbox",
+  "System monitor", "Frequency", "Cores / threads", "Power source",
+  "Graphics devices", "Processes using the NVIDIA GPU", "NVIDIA tools",
+  "Installed GPU applications", "Applications", "Device",
+  "Battery health report", "Battery history", "Wear", "Measured",
+  "Calculated", "Last scan", "All", "Using NVIDIA", "Search applications",
+  "GPU preference", "Auto", "Not detected", "Copy launch command", "Copied",
+  "Full-charge capacity",
+  "Integrated graphics", "Graphics offload",
 };
 
 static const gchar *const AR[] = {
@@ -516,6 +524,14 @@ static const gchar *const AR[] = {
   "طراز الحاسوب", "حاسوب ASUS", "واجهات ASUS في النواة",
   "سياسة Polkit", "بيئة سطح المكتب", "تثبيت أصلي",
   "لقطة كاملة للعتاد", "العزلة",
+  "مراقبة النظام", "التردد", "الأنوية / الخيوط", "مصدر الطاقة",
+  "أجهزة الرسوميات", "العمليات المستخدمة لبطاقة NVIDIA", "أدوات NVIDIA",
+  "تطبيقات الرسوميات المثبّتة", "التطبيقات", "الجهاز",
+  "تقرير صحة البطارية", "سجل البطارية", "الاستهلاك", "مقاس", "محسوب",
+  "آخر فحص", "الكل", "يستخدم NVIDIA", "ابحث في التطبيقات",
+  "تفضيل بطاقة الرسوميات", "تلقائي", "لم يُكتشف", "انسخ أمر التشغيل",
+  "تم النسخ", "السعة الكاملة للشحن",
+  "الرسوميات المدمجة", "تمرير الرسوميات",
 };
 
 /* count mismatch guard: arrays must both be exactly ACC_T_COUNT long.

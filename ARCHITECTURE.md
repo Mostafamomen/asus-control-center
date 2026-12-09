@@ -9,7 +9,12 @@ sections, **Controls** and **Scans**. The host agent stays a separate package.
 ```
 +---------------------------------------------------------------+
 | UI        window.cpp  controls.cpp  scans.cpp  pages.cpp       |
-|           sysdiag.cpp  specs.cpp  mcui.cpp  ring.cpp  login    |
+|           monitor.cpp  battery_center.cpp  gpu_center.cpp       |
+|           apps_page.cpp  device_page.cpp  sysdiag.cpp           |
+|           specs.cpp  mcui.cpp  ring.cpp  login.cpp              |
++---------------------------------------------------------------+
+| Apps      apps.cpp (desktop/Flatpak/Steam discovery)            |
+| (read)    nvprocs.cpp (NVIDIA processes, tools, offload)        |
 +---------------------------------------------------------------+
 | Control   ctl.cpp  asusd.cpp  gfx.cpp  muxreq.cpp  backlight   |
 |           brightness.cpp  softdim.cpp  sbp_local.cpp           |
@@ -17,7 +22,8 @@ sections, **Controls** and **Scans**. The host agent stays a separate package.
 |           hostcmd.cpp  agent.cpp  commands.cpp                 |
 +---------------------------------------------------------------+
 | Probe     battery  dmi  hwmon  gpu  display  sysinfo  load     |
-| (read-only) devs.cpp  desktop.cpp  probe.cpp                   |
+| (read-only) cpuinfo  gpudev  history  devs.cpp  desktop.cpp     |
+|           probe.cpp                                            |
 +---------------------------------------------------------------+
 | Platform  sysfs  /proc  EDID  DMI  GSettings  D-Bus  logind    |
 +---------------------------------------------------------------+
@@ -64,7 +70,9 @@ AdwApplicationWindow
   McGray wrapper (E-Reading mode)
 ```
 
-- The Controls groups are the page builders in `pages.cpp`. They are built
+- The Controls groups are the page builders in `pages.cpp`, extended by
+`monitor.cpp` (system monitor), `battery_center.cpp`, `gpu_center.cpp`,
+`apps_page.cpp` and `device_page.cpp`. They are built
   once and kept in a `GtkStack`; switching a tab only changes visibility, so
   live values keep refreshing.
 - The Scans diagnostics tab is built lazily on first open, so a large

@@ -10,18 +10,21 @@
  */
 #include "controls.h"
 #include "pages.h"
+#include "apps_page.h"
+#include "device_page.h"
 #include "theme.h"
 #include "mcui.h"
 #include "../i18n/i18n.h"
 #include <adwaita.h>
 
 /* the six groups, in the order the product presents them */
-#define CONTROLS_COUNT 6
+#define CONTROLS_COUNT 8
 
 static GtkStack *s_stack = NULL;
 
 static const gchar *const s_pages[CONTROLS_COUNT] = {
-  "battery", "performance", "gpu", "display", "keyboard", "touchpad"
+  "battery", "performance", "gpu", "display", "keyboard", "touchpad",
+  "apps", "device"
 };
 
 GtkWidget *
@@ -49,6 +52,8 @@ acc_controls_page (AccUI *u)
   gtk_stack_add_named (GTK_STACK (stack), acc_page_disp (u), "display");
   gtk_stack_add_named (GTK_STACK (stack), acc_page_kbd (u), "keyboard");
   gtk_stack_add_named (GTK_STACK (stack), acc_page_touchpad (u), "touchpad");
+  gtk_stack_add_named (GTK_STACK (stack), acc_apps_page (), "apps");
+  gtk_stack_add_named (GTK_STACK (stack), acc_device_page (), "device");
   gtk_stack_set_visible_child_name (GTK_STACK (stack), "battery");
 
   return root;
@@ -86,5 +91,7 @@ acc_controls_tab (void)
 void
 acc_controls_teardown (void)
 {
+  acc_apps_page_teardown ();
+  acc_device_teardown ();
   s_stack = NULL;
 }

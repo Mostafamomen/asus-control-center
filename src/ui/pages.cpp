@@ -10,6 +10,9 @@
 #include "theme.h"
 #include "mcui.h"
 #include "specs.h"
+#include "monitor.h"
+#include "battery_center.h"
+#include "gpu_center.h"
 #include "../i18n/i18n.h"
 #include "../control/backlight.h"
 #include "../control/brightness.h"
@@ -28,6 +31,7 @@
 #include "../probe/hwmon.h"
 #include "../probe/gpu.h"
 #include "../probe/display.h"
+#include "../probe/gpudev.h"
 #include <adwaita.h>
 #include <string.h>
 
@@ -62,6 +66,8 @@ static gchar     *s_mux_result_reason = NULL;
 /* display page */
 static GtkWidget *f_dsp_res, *f_dsp_slider, *f_dsp_pct;
 static GtkWidget *f_bl_slider, *f_bl_pct;
+static GtkWidget *f_dsp_model, *f_dsp_outputs;
+static gint64     s_out_at = 0;
 static gint64      s_dsp_touch = 0;   /* ms of last user slider drag    */
 static gint64      s_bl_touch = 0;    /* same, for the backlight slider  */
 /* perf page */
@@ -347,6 +353,7 @@ acc_page_bat (AccUI *u)
   gtk_box_append (GTK_BOX (li), care);
 
   gtk_box_append (GTK_BOX (li), w_lbl (acc_tr (ACC_T_LIMIT_HINT), "foot", 0));
+  gtk_box_append (GTK_BOX (li), acc_battery_center_card ());
   gtk_box_append (GTK_BOX (c), li);
   return w_page_titled (c, ACC_T_NAV_FANS);
 }
@@ -734,6 +741,7 @@ acc_page_gpu (AccUI *u)
   gtk_box_append (GTK_BOX (li), w_row (acc_tr (ACC_T_GPU_TEMP), &f_gpu_temp));
   gtk_box_append (GTK_BOX (li), w_row (acc_tr (ACC_T_GPU_POWER), &f_gpu_power));
   gtk_box_append (GTK_BOX (li), w_row (acc_tr (ACC_T_GPU_OUT), &f_gpu_out));
+  gtk_box_append (GTK_BOX (li), acc_gpu_center_card ());
   gtk_box_append (GTK_BOX (c), li);
   return w_page_titled (c, ACC_T_NAV_GPU);
 }
@@ -813,6 +821,10 @@ acc_page_disp (AccUI *u)
     gtk_widget_set_hexpand (ctl, TRUE);
     gtk_box_append (GTK_BOX (ctl),
                     w_row (acc_tr (ACC_T_DISPLAY_SET), &f_dsp_res));
+    gtk_box_append (GTK_BOX (ctl), w_row ("Model", &f_dsp_model));
+    gtk_box_append (GTK_BOX (ctl), mc_group (acc_tr (ACC_T_HW_DISPLAY)));
+    f_dsp_outputs = gtk_box_new (GTK_ORIENTATION_VERTICAL, 3);
+    gtk_box_append (GTK_BOX (ctl), f_dsp_outputs);
 
     /* normal backlight first, then the OLED dimming below it */
     GtkWidget *bl = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
@@ -1291,6 +1303,7 @@ acc_page_perf (AccUI *u)
 
   gtk_box_append (GTK_BOX (sel), selctl);
   gtk_box_append (GTK_BOX (li), sel);
+  gtk_box_append (GTK_BOX (li), acc_monitor_card ());
 
   gtk_box_append (GTK_BOX (c), li);
   return w_page_titled (c, ACC_T_NAV_FANS);
@@ -1962,6 +1975,38 @@ acc_page_refresh (AccUI *u)
                                               "%d × %d @ %.0f Hz",
                                               d.width, d.height, d.refresh_hz), buf)
                                : "—");
+      if (f_dsp_model)
+        gtk_label_set_text (GTK_LABEL (f_dsp_model),
+                            d.model[0] ? d.model : "—");
+      gint64 now = g_get_monotonic_time () / G_USEC_PER_SEC;
+      if (f_dsp_outputs && now - s_out_at > 30)
+        {
+          s_out_at = now;
+          GtkWidget *ch = gtk_widget_get_first_child (f_dsp_outputs);
+          while (ch)
+            {
+              GtkWidget *next = gtk_widget_get_next_sibling (ch);
+              gtk_box_remove (GTK_BOX (f_dsp_outputs), ch);
+              ch = next;
+            }
+          DisplayOut outs[16];
+          gint n = display_outputs_read (outs, 16);
+          for (gint i = 0; i < n; i++)
+            {
+              gchar *v = display_out_summary (&outs[i]);
+              gtk_box_append (GTK_BOX (f_dsp_outputs),
+                              w_row (outs[i].connector, NULL));
+              GtkWidget *last = gtk_widget_get_last_child (f_dsp_outputs);
+              GtkWidget *vl = gtk_widget_get_last_child (last);
+              if (vl)
+                gtk_label_set_text (GTK_LABEL (vl), v);
+              g_free (v);
+            }
+          if (n == 0)
+            gtk_box_append (GTK_BOX (f_dsp_outputs),
+                            w_lbl ("No display connector was found.", "foot", 0));
+          display_outputs_clear (outs, n);
+        }
       if (d.backlight_max > 0 && d.backlight_now >= 0)
         {
           gdouble bl = d.backlight_now * 100.0 / d.backlight_max;
@@ -2072,12 +2117,19 @@ acc_page_refresh (AccUI *u)
       g_free (text);
     }
 
+  acc_monitor_refresh ();
+  acc_battery_center_refresh ();
+  acc_gpu_center_refresh ();
+
   s_sync = FALSE;
 }
 
 void
 acc_page_teardown (void)
 {
+  acc_monitor_teardown ();
+  acc_battery_center_teardown ();
+  acc_gpu_center_teardown ();
   s_sync = FALSE;
   s_dsp_touch = 0;
   f_bat_ring = NULL; f_perf_ring = NULL;
@@ -2095,6 +2147,8 @@ acc_page_teardown (void)
   f_gpu_hybrid = f_gpu_ult = f_gpu_eco = NULL;
   f_gpu_eco_note = NULL;
   f_dsp_res = f_dsp_slider = f_dsp_pct = NULL;
+  f_dsp_model = f_dsp_outputs = NULL;
+  s_out_at = 0;
   f_bl_slider = f_bl_pct = NULL;
   f_fan_cpu = f_fan_gpu = f_perf_temp = NULL;
   f_perf_q = f_perf_b = f_perf_p = NULL;

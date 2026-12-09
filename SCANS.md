@@ -8,7 +8,8 @@ hardware setting. It has two tabs.
 A structured scan with an explicit result for every check. It runs on demand
 (the **Run scan** button), never on a timer and never in the background, so it
 cannot poll hardware while the app is idle. **Export report** saves the
-results as a text file.
+results as **Text, JSON or HTML** (the format follows the file extension:
+`.txt`, `.json`, `.html`).
 
 Each result is one card:
 
@@ -34,8 +35,9 @@ Each result is one card:
 **Device & hardware** - laptop model (DMI product/vendor/board/BIOS/serial),
 processor, GPU (name, driver, VRAM, temperature, power, display output),
 memory and storage (RAM, disk use, NVMe model), battery (charge, full/design
-capacity, health, cycles, limit), display (resolution, refresh, backlight) and
-cooling (temperatures, fan RPM).
+capacity, health, cycles, limit), **battery health** (a separate check with a
+warning below 80 %), display (resolution, refresh, backlight) and cooling
+(temperatures, fan RPM).
 
 **ASUS compatibility** - whether DMI identifies an ASUS machine, and which
 ASUS providers the kernel exposes (`asus-wmi`, `asus-armoury`, `gpu_mux_mode`,
@@ -44,8 +46,12 @@ is assembled from the interfaces that really exist.
 
 **Linux integration** - asusd (bus name and platform-profile interface), the
 host agent (state and version), the control helper (path, executable, stale
-flag) and the polkit policy (visible or not). A sandbox may not see the host's
-polkit file, so that case is reported as "Needs verification", not as missing.
+flag), the polkit policy (visible or not), **integrated graphics** (Intel GPU
+and driver, listed independently of the NVIDIA one), **the NVIDIA driver**
+(module loaded or failed), **graphics offload** (PRIME render offload and the
+env prefix it uses) and **storage health** (SMART is run explicitly in the
+Diagnostics tab, never silently). A sandbox may not see the host's polkit
+file, so that case is reported as "Needs verification", not as missing.
 
 **Hardware interfaces** - per feature: performance profile, charge limit,
 charging policy, GPU MUX, dGPU power switch, keyboard backlight, panel

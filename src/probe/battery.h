@@ -19,9 +19,21 @@ typedef struct
   gboolean has_threshold;      /* charge_control_end_threshold exists */
   gint threshold;              /* current limit % (0 if unsupported) */
   gchar status[32];
+
+  /* 2.0 additions: every field is read from sysfs or left unknown */
+  gboolean ac_online;   /* a Mains adapter is online            */
+  gdouble voltage_v;    /* -1 unknown                           */
+  gdouble current_a;    /* -1 unknown; negative = discharging    */
+  gdouble power_w;      /* -1 unknown; positive = charging      */
+  gchar manufacturer[64];
+  gchar model[64];
+  gchar technology[32];
 } BatInfo;
 
 void battery_read (BatInfo *out);
+
+/* TRUE when any Mains adapter reports online=1. */
+gboolean battery_ac_online (void);
 
 G_END_DECLS
 #endif

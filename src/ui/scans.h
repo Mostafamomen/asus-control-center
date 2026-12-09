@@ -11,6 +11,10 @@ G_BEGIN_DECLS
  * diagnostic checks retained from 1.2.5. */
 GtkWidget *acc_scans_page (AccUI *u);
 
+/* Render the last scan as "txt", "json" or "html". Returns NULL when no
+ * scan has run yet. Caller frees. */
+gchar *acc_scans_export_data (const gchar *format);
+
 /* Clear static widget refs and stop a pending scan. */
 void acc_scans_teardown (void);
 

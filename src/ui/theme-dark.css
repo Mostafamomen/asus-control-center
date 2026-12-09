@@ -503,6 +503,9 @@ headerbar button { color: #E8F3F8; }
 /* nested Controls categories: compact, indented (indent set in code) */
 .acnav > row.navchild { min-height: 31px; }
 .acnav > row.navchild label { font-size: 12px; }
+/* application library rows */
+.approw { padding: 4px 10px; border-radius: 8px; }
+.approw:hover { background: rgba(34, 211, 238, 0.08); }
 .navgroup { color: #6F8795; letter-spacing: 0.7px; font-size: 10px; }
 .userchip { border-top: 1px solid #17232E; }
 .userchip image { color: #22D3EE; }

@@ -49,6 +49,10 @@ static const gchar *const t_nvidia[]  = {
   "power.draw,display_active,driver_version,name",
   "--format=csv,noheader,nounits", NULL
 };
+static const gchar *const t_nvidia_apps[] = {
+  "--query-compute-apps=pid,process_name,used_memory",
+  "--format=csv,noheader,nounits", NULL
+};
 
 static const AccCmdDef k_cmds[] = {
   { "service-active",        p_systemctl, t_service,      0, "service" },
@@ -62,6 +66,7 @@ static const AccCmdDef k_cmds[] = {
   { "nightlight-kde-set",    p_kwrite,    t_kwrite,       0, "bool"    },
   { "nightlight-kde-reload", p_qdbus,     t_qdbus,        0, "bool"    },
   { "nvidia-smi",            p_nvidia,    t_nvidia,       0, NULL       },
+  { "nvidia-apps",           p_nvidia,    t_nvidia_apps,  0, NULL       },
 };
 
 /* The network-backed tools are bounded with /usr/bin/timeout, exactly the

@@ -96,8 +96,9 @@ anything unfamiliar. Shape:
   (`io.github.asuscontrolcenter.asuscraft`); the native id is unchanged.
 - `src/ui/` — GTK4 UI; `mcui.cpp` is the reusable component kit, `theme.css` /
   `theme-dark.css` the two skins. `window.cpp` owns the frame, `controls.cpp` the
-  Controls section (six groups over `pages.cpp`) and `scans.cpp` the Scans section
-  (structured scan + `sysdiag.cpp` in its diagnostics tab).
+  Controls section (the groups from `pages.cpp`, `monitor.cpp`, `battery_center.cpp`,
+  `gpu_center.cpp`, `apps_page.cpp`, `device_page.cpp`) and `scans.cpp` the Scans
+  section (structured scan + `sysdiag.cpp` in its diagnostics tab).
 - `src/user/` — local account, `settings.conf`, PBKDF2-HMAC-SHA256 password.
 
 ## 3. Invariants an agent must not break

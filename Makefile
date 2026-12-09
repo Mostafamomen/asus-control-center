@@ -22,7 +22,9 @@ SRCS = src/main.cpp \
        src/probe/probe.cpp src/probe/battery.cpp src/probe/dmi.cpp \
        src/probe/hwmon.cpp src/probe/gpu.cpp src/probe/display.cpp \
        src/probe/sysinfo.cpp src/probe/load.cpp src/probe/devs.cpp \
-       src/probe/desktop.cpp \
+       src/probe/desktop.cpp src/probe/cpuinfo.cpp src/probe/gpudev.cpp \
+       src/probe/history.cpp \
+       src/apps/apps.cpp src/apps/nvprocs.cpp \
        src/control/brightness.cpp src/control/ctl.cpp src/control/asusd.cpp \
        src/control/gfx.cpp src/control/muxreq.cpp src/control/softdim.cpp src/control/backlight.cpp \
        src/control/nightlight.cpp src/control/touchpadctl.cpp \
@@ -30,6 +32,8 @@ SRCS = src/main.cpp \
        src/control/sbp_local.cpp src/control/nlsettings.cpp \
        src/user/user.cpp \
        src/ui/window.cpp src/ui/controls.cpp src/ui/scans.cpp \
+       src/ui/monitor.cpp src/ui/battery_center.cpp src/ui/gpu_center.cpp \
+       src/ui/apps_page.cpp src/ui/device_page.cpp \
        src/ui/theme.cpp src/ui/ring.cpp src/ui/pages.cpp src/ui/sysdiag.cpp \
        src/ui/mcui.cpp src/ui/login.cpp src/ui/specs.cpp
 

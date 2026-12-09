@@ -35,6 +35,7 @@
 #include "../probe/load.h"
 #include "../probe/probe.h"
 #include "../probe/sysinfo.h"
+#include "../probe/gpudev.h"
 #include "../control/agent.h"
 #include "../control/asusd.h"
 #include "../control/backlight.h"
@@ -42,6 +43,7 @@
 #include "../control/ctl.h"
 #include "../control/nightlight.h"
 #include "../control/touchpadctl.h"
+#include "../apps/nvprocs.h"
 #include <adwaita.h>
 #include <string.h>
 #include <sys/utsname.h>
@@ -294,6 +296,26 @@ scan_platform (void)
        b.ok ? g_strdup_printf ("%d%% · %s", b.capacity, b.status) : dash (),
        g_string_free (bd, FALSE));
 
+  if (b.ok && b.wh_full > 0 && b.wh_design > 0)
+    {
+      gdouble hp = b.wh_full / b.wh_design * 100.0;
+      add (ACC_T_SCAN_GRP_DEV, ACC_T_BAT_HEALTH,
+           hp >= 80.0 ? SS_SUPPORTED : SS_WARN,
+           g_strdup_printf ("%.0f%%", hp),
+           g_strdup_printf ("full-charge capacity: %.1f Wh (measured)\n"
+                            "design capacity: %.1f Wh (measured)\n"
+                            "health: %.0f%% (calculated: full / design)\n"
+                            "wear: %.0f%% (calculated)\ncycles: %d\n"
+                            "AC adapter: %s",
+                            b.wh_full, b.wh_design, hp, 100.0 - hp,
+                            b.cycle_count,
+                            b.ac_online ? "connected" : "not connected"));
+    }
+  else
+    add (ACC_T_SCAN_GRP_DEV, ACC_T_BAT_HEALTH, SS_NA, dash (),
+         g_strdup ("Capacity data is not available, so health cannot be "
+                   "calculated."));
+
   DispInfo d;
   display_read (&d);
   gchar *ddetail = d.ok
@@ -443,6 +465,61 @@ scan_integration (void)
        g_strdup_printf ("path: %s\nvisible here: %s\n"
                         "action: io.github.asuscontrolcenter.AsusControlCenter",
                         POLKIT_ACTION, pol ? "yes" : "no"));
+}
+
+static void
+scan_gpus (void)
+{
+  GpuDev devs[8];
+  gint n = gpudev_read (devs, 8);
+  gboolean intel = FALSE, nvidia = FALSE;
+  const gchar *intel_drv = "", *nv_drv = "";
+  GString *det = g_string_new (NULL);
+  for (gint i = 0; i < n; i++)
+    {
+      if (devs[i].is_intel)
+        {
+          intel = TRUE;
+          intel_drv = devs[i].driver;
+        }
+      if (devs[i].is_nvidia)
+        {
+          nvidia = TRUE;
+          nv_drv = devs[i].driver;
+        }
+      g_string_append_printf (det, "%s: %s %s [%s] %s\n", devs[i].name,
+                              devs[i].vendor, devs[i].pci_id, devs[i].driver,
+                              devs[i].slot);
+    }
+  if (n == 0)
+    g_string_append (det, "No DRM GPU was detected.\n");
+
+  GpuInfo g;
+  gpu_read (&g);
+  gboolean nvmod = acc_ctl_nvidia_loaded ();
+
+  add (ACC_T_SCAN_GRP_LINUX, ACC_T_GPU_IGPU, intel ? SS_DETECTED : SS_NA,
+       g_strdup (intel ? intel_drv : "—"), g_strdup (det->str));
+
+  add (ACC_T_SCAN_GRP_LINUX, ACC_T_GPU_DRV,
+       nvidia ? (nvmod ? SS_SUPPORTED : SS_FAILED) : SS_NA,
+       g_strdup (nvidia
+                 ? (nvmod ? (g.driver[0] ? g.driver : nv_drv) : "not loaded")
+                 : "no NVIDIA GPU"),
+       g_strdup_printf ("kernel module: %s\nnvidia-smi: %s\nGPU: %s",
+                        nvmod ? "loaded" : "not loaded",
+                        g.ok ? "readable" : "not readable",
+                        g.ok ? g.short_name : "not detected"));
+
+  gboolean off = gpu_offload_available ();
+  add (ACC_T_SCAN_GRP_LINUX, ACC_T_GPU_OFFLOAD, off ? SS_SUPPORTED : SS_NA,
+       g_strdup (off ? "PRIME render offload" : "not available"),
+       g_strdup ("__NV_PRIME_RENDER_OFFLOAD=1\n"
+                 "__GLX_VENDOR_LIBRARY_NAME=nvidia\n"
+                 "__VK_LAYER_NV_optimus=NVIDIA_only\n"
+                 "Applied per launch; the global GPU mode is never changed."));
+
+  g_string_free (det, TRUE);
 }
 
 static void
@@ -620,6 +697,11 @@ scan_interfaces (void)
                           av ? acc_touchpad_backend () : "-"));
   }
 
+  add (ACC_T_SCAN_GRP_LINUX, ACC_T_CHECK_STORAGE, SS_VERIFY,
+       g_strdup (acc_tr (ACC_T_NAV_DIAG)),
+       g_strdup ("SMART needs smartctl and is run explicitly in the "
+                 "Diagnostics tab; a scan does not run a storage test."));
+
   /* fans: monitoring is real, control is not */
   {
     HwInfo h;
@@ -796,6 +878,7 @@ run_scan_job (gpointer data)
   scan_platform ();
   scan_asus ();
   scan_integration ();
+  scan_gpus ();
   scan_interfaces ();
   scan_environment ();
 
@@ -817,6 +900,198 @@ run_scan_cb (GtkButton *b, gpointer data)
   s_scan_src = g_timeout_add (60, run_scan_job, NULL);
 }
 
+/* ------------------------------------------------------- report formats */
+static gchar *
+json_escape (const gchar *s)
+{
+  GString *o = g_string_new (NULL);
+  if (!s)
+    return g_string_free (o, FALSE);
+  for (const guchar *c = (const guchar *) s; *c; c++)
+    {
+      switch (*c)
+        {
+        case '"':  g_string_append (o, "\\\""); break;
+        case '\\': g_string_append (o, "\\\\"); break;
+        case '\n': g_string_append (o, "\\n"); break;
+        case '\r': g_string_append (o, "\\r"); break;
+        case '\t': g_string_append (o, "\\t"); break;
+        default:
+          if (*c < 0x20)
+            g_string_append_printf (o, "\\u%04x", *c);
+          else
+            g_string_append_c (o, (gchar) *c);
+        }
+    }
+  return g_string_free (o, FALSE);
+}
+
+static gchar *
+json_device_line (const gchar *key, const gchar *val, gboolean last)
+{
+  gchar *e = json_escape (val);
+  gchar *r = g_strdup_printf ("  \"%s\": \"%s\"%s\n", key, e,
+                              last ? "" : ",");
+  g_free (e);
+  return r;
+}
+
+static gchar *
+report_json (void)
+{
+  GString *o = g_string_new ("{\n");
+  g_string_append_printf
+    (o, "  \"application\": \"ASUS Control Center\",\n"
+        "  \"version\": \"%s\",\n", ACC_VERSION);
+  GDateTime *dt = g_date_time_new_now_local ();
+  gchar *stamp = g_date_time_format_iso8601 (dt);
+  g_date_time_unref (dt);
+  g_string_append_printf (o, "  \"generated\": \"%s\",\n", stamp);
+  g_free (stamp);
+  gchar *model = dmi_product_full ();
+  gchar *vendor = dmi_vendor ();
+  gchar *rel = acc_read_trim ("/proc/sys/kernel/osrelease");
+  gchar *l1 = json_device_line ("model", model, FALSE);
+  gchar *l2 = json_device_line ("vendor", vendor, FALSE);
+  gchar *l3 = json_device_line ("kernel", rel, FALSE);
+  g_string_append (o, l1);
+  g_string_append (o, l2);
+  g_string_append (o, l3);
+  g_free (l1); g_free (l2); g_free (l3);
+  g_free (model); g_free (vendor); g_free (rel);
+
+  g_string_append (o, "  \"results\": [\n");
+  for (guint i = 0; i < s_data->len; i++)
+    {
+      ScanResult *r = (ScanResult *) g_ptr_array_index (s_data, i);
+      gchar *grp = json_escape (acc_tr (r->group));
+      gchar *tit = json_escape (acc_tr (r->title));
+      gchar *st  = json_escape (status_text (r->status));
+      gchar *sum = json_escape (r->summary);
+      gchar *det = json_escape (r->detail);
+      g_string_append_printf
+        (o, "    {\"group\": \"%s\", \"title\": \"%s\", "
+            "\"status\": \"%s\", \"summary\": \"%s\", "
+            "\"detail\": \"%s\"}%s\n",
+         grp, tit, st, sum, det, i + 1 < s_data->len ? "," : "");
+      g_free (grp); g_free (tit); g_free (st); g_free (sum); g_free (det);
+    }
+  g_string_append (o, "  ]\n}\n");
+  return g_string_free (o, FALSE);
+}
+
+static const gchar *
+status_css (ScanStatus st)
+{
+  switch (st)
+    {
+    case SS_SUPPORTED:
+    case SS_DETECTED: return "ok";
+    case SS_VERIFY:
+    case SS_WARN:     return "warn";
+    case SS_FAILED:   return "bad";
+    default:          return "na";
+    }
+}
+
+static gchar *
+report_html (void)
+{
+  GString *o = g_string_new (NULL);
+  gchar *model = dmi_product_full ();
+  gchar *vendor = dmi_vendor ();
+  gchar *rel = acc_read_trim ("/proc/sys/kernel/osrelease");
+  GDateTime *dt = g_date_time_new_now_local ();
+  gchar *stamp = g_date_time_format_iso8601 (dt);
+  g_date_time_unref (dt);
+
+  g_string_append_printf
+    (o, "<!doctype html>\n<html><head><meta charset=\"utf-8\">"
+        "<title>ASUS Control Center scan</title>\n<style>\n"
+        "body{font-family:system-ui,sans-serif;margin:2rem;color:#1a1a1a;"
+        "background:#fff}\n"
+        "h1{font-size:1.3rem;margin:0 0 .2rem}h2{font-size:1rem;margin:1.8rem 0 "
+        ".4rem;color:#006CE1}\n"
+        ".meta{color:#616161;font-size:.85rem;margin:.15rem 0}\n"
+        "table{border-collapse:collapse;width:100%%}\n"
+        "td,th{text-align:left;padding:.4rem .5rem;border-bottom:1px solid "
+        "#e3e3e3;vertical-align:top;font-size:.9rem}\n"
+        "th{color:#616161;font-weight:600}\n"
+        ".st{white-space:nowrap;font-weight:600}\n"
+        ".ok{color:#107C10}.warn{color:#9D5D00}.bad{color:#C42B1C}"
+        ".na{color:#616161}\n"
+        "pre{white-space:pre-wrap;background:#f6f8fa;padding:.5rem;"
+        "border-radius:6px;font-size:.78rem;margin:.3rem 0 0}\n"
+        "</style></head><body>\n");
+  g_string_append_printf (o, "<h1>ASUS Control Center</h1>\n");
+  g_string_append_printf (o, "<div class=\"meta\">Version %s</div>\n",
+                          ACC_VERSION);
+  g_string_append_printf (o, "<div class=\"meta\">Generated %s</div>\n",
+                          stamp ? stamp : "—");
+  gchar *em = g_markup_escape_text (model ? model : "—", -1);
+  gchar *ev = g_markup_escape_text (vendor ? vendor : "—", -1);
+  gchar *er = g_markup_escape_text (rel ? rel : "—", -1);
+  g_string_append_printf (o, "<div class=\"meta\">%s · %s · kernel %s</div>\n",
+                          em, ev, er);
+  g_free (em); g_free (ev); g_free (er);
+  g_free (model); g_free (vendor); g_free (rel); g_free (stamp);
+
+  const AccStr groups[] = {
+    ACC_T_SCAN_GRP_DEV, ACC_T_SCAN_GRP_ASUS, ACC_T_SCAN_GRP_LINUX,
+    ACC_T_SCAN_GRP_IF, ACC_T_SCAN_GRP_ENV
+  };
+  for (guint gi = 0; gi < G_N_ELEMENTS (groups); gi++)
+    {
+      gboolean any = FALSE;
+      for (guint i = 0; i < s_data->len; i++)
+        if (((ScanResult *) g_ptr_array_index (s_data, i))->group == groups[gi])
+          any = TRUE;
+      if (!any)
+        continue;
+      gchar *gh = g_markup_escape_text (acc_tr (groups[gi]), -1);
+      g_string_append_printf (o, "<h2>%s</h2>\n<table>\n"
+                                "<tr><th>Check</th><th>Status</th>"
+                                "<th>Summary</th></tr>\n", gh);
+      g_free (gh);
+      for (guint i = 0; i < s_data->len; i++)
+        {
+          ScanResult *r = (ScanResult *) g_ptr_array_index (s_data, i);
+          if (r->group != groups[gi])
+            continue;
+          gchar *tit = g_markup_escape_text (acc_tr (r->title), -1);
+          gchar *st  = g_markup_escape_text (status_text (r->status), -1);
+          gchar *sum = g_markup_escape_text (r->summary, -1);
+          g_string_append_printf (o, "<tr><td>%s</td><td class=\"st %s\">%s"
+                                    "</td><td>%s", tit, status_css (r->status),
+                                  st, sum);
+          if (r->detail && *r->detail)
+            {
+              gchar *det = g_markup_escape_text (r->detail, -1);
+              g_string_append_printf (o, "<details><summary>details</summary>"
+                                          "<pre>%s</pre></details>", det);
+              g_free (det);
+            }
+          g_string_append (o, "</td></tr>\n");
+          g_free (tit); g_free (st); g_free (sum);
+        }
+      g_string_append (o, "</table>\n");
+    }
+  g_string_append (o, "</body></html>\n");
+  return g_string_free (o, FALSE);
+}
+
+gchar *
+acc_scans_export_data (const gchar *format)
+{
+  if (!s_data || s_data->len == 0)
+    return NULL;
+  if (g_strcmp0 (format, "json") == 0)
+    return report_json ();
+  if (g_strcmp0 (format, "html") == 0)
+    return report_html ();
+  return s_report ? g_strdup (s_report->str) : NULL;
+}
+
 static void
 save_finish (GObject *src, GAsyncResult *res, gpointer data)
 {
@@ -832,8 +1107,22 @@ save_finish (GObject *src, GAsyncResult *res, gpointer data)
   g_object_unref (f);
   if (!path)
     return;
-  if (g_file_set_contents (path, s_report ? s_report->str : "",
-                          s_report ? (gssize) s_report->len : 0, &e))
+  gchar *content;
+  if (g_str_has_suffix (path, ".json"))
+    content = acc_scans_export_data ("json");
+  else if (g_str_has_suffix (path, ".html"))
+    content = acc_scans_export_data ("html");
+  else
+    content = acc_scans_export_data ("txt");
+  if (!content)
+    {
+      g_free (path);
+      return;
+    }
+  gboolean ok = g_file_set_contents (path, content,
+                                     (gssize) strlen (content), &e);
+  g_free (content);
+  if (ok)
     {
       gchar *msg = g_strdup_printf (acc_tr (ACC_T_SCAN_SAVED), path);
       acc_ui_toast (msg);
@@ -860,11 +1149,19 @@ export_cb (GtkButton *b, gpointer data)
   gtk_file_dialog_set_title (d, acc_tr (ACC_T_SCAN_EXPORT));
   gtk_file_dialog_set_initial_name (d, "asus-control-center-scan.txt");
 
-  GtkFileFilter *filter = gtk_file_filter_new ();
-  gtk_file_filter_set_name (filter, "Text report (*.txt)");
-  gtk_file_filter_add_pattern (filter, "*.txt");
   GListStore *filters = g_list_store_new (GTK_TYPE_FILE_FILTER);
-  g_list_store_append (filters, filter);
+  struct { const gchar *name; const gchar *pat; } fmts[] = {
+    { "Text report (*.txt)", "*.txt" },
+    { "JSON report (*.json)", "*.json" },
+    { "HTML report (*.html)", "*.html" },
+  };
+  for (guint i = 0; i < G_N_ELEMENTS (fmts); i++)
+    {
+      GtkFileFilter *filter = gtk_file_filter_new ();
+      gtk_file_filter_set_name (filter, fmts[i].name);
+      gtk_file_filter_add_pattern (filter, fmts[i].pat);
+      g_list_store_append (filters, filter);
+    }
   gtk_file_dialog_set_filters (d, G_LIST_MODEL (filters));
 
   GtkWindow *parent = GTK_IS_WINDOW (acc_ui_root ())

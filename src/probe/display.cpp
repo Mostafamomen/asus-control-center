@@ -100,5 +100,37 @@ display_read (DispInfo *o)
           o->refresh_hz = (pixclk_10khz * 10000.0) / (hhz * vhz);
         }
     }
+
+  /* the four 18-byte descriptors carry the monitor name (0xFC) and the
+   * serial number (0xFF); the text is 13 bytes, newline padded */
+  for (int off = 54; off + 18 <= 126; off += 18)
+    {
+      const guchar *d = e + off;
+      if (d[0] != 0 || d[1] != 0)
+        continue;
+      gchar *dst = NULL;
+      gsize n = 0;
+      if (d[3] == 0xFC)
+        {
+          dst = o->model;
+          n = sizeof o->model;
+        }
+      else if (d[3] == 0xFF)
+        {
+          dst = o->serial;
+          n = sizeof o->serial;
+        }
+      if (!dst)
+        continue;
+      gsize k = 0;
+      for (int i = 5; i < 18 && k + 1 < n; i++)
+        {
+          if (d[i] == '\n' || d[i] == '\r' || d[i] == 0)
+            break;
+          dst[k++] = (gchar) d[i];
+        }
+      dst[k] = '\0';
+      g_strchomp (dst);
+    }
   g_free (raw);
 }

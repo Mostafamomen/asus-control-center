@@ -30,6 +30,7 @@ typedef enum {
   ACC_CMD_NL_KDE_SET,          /* kwriteconfig --file kwinrc... */
   ACC_CMD_NL_KDE_RELOAD,       /* qdbus org.kde.KWin ...        */
   ACC_CMD_NVIDIA_SMI,         /* nvidia-smi --query-gpu=...    */
+  ACC_CMD_NVIDIA_APPS,        /* nvidia-smi --query-compute-apps=... */
   ACC_CMD_COUNT
 } AccCommand;
 

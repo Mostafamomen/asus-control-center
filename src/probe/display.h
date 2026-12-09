@@ -15,6 +15,8 @@ typedef struct
   gdouble refresh_hz;   /* computed from pixel clock + blanking */
   gint backlight_max;   /* hw backlight max, -1 unknown */
   gint backlight_now;
+  gchar model[32];      /* EDID monitor name (0xFC descriptor), "" unknown */
+  gchar serial[32];     /* EDID serial descriptor, "" unknown            */
 } DispInfo;
 
 void display_read (DispInfo *out);
