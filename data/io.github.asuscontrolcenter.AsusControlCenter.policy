@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD POLICY 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+
+  <action id="io.github.asuscontrolcenter.helper">
+    <description>Run the ASUSCraft hardware helper</description>
+    <description xml:lang="ar">تشغيل أداة أجهزة ASUSCraft</description>
+    <message>ASUSCraft wants to change a hardware setting (charge limit, performance mode, GPU mode, keyboard light)</message>
+    <message xml:lang="ar">يريد ASUSCraft تغيير إعداد أجهزة (حد الشحن، وضع الأداء، وضع البطاقة الرسومية، إضاءة لوحة المفاتيح)</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/asus-control-center/acc-helper</annotate>
+  </action>
+
+</policyconfig>

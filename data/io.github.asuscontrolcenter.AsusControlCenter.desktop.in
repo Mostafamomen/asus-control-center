@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ASUSCraft
+Comment=Intelligent ASUS Laptop Management
+Exec=@BIN@/asus-control-center
+Icon=io.github.asuscontrolcenter.AsusControlCenter
+Categories=System;HardwareSettings;
+Keywords=asus;battery;gpu;oled;fan;brightness;vivobook;zenbook;rog;tuf;
+StartupNotify=true
