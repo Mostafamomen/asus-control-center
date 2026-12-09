@@ -32,6 +32,9 @@ typedef struct
 
 void battery_read (BatInfo *out);
 
+/* Drop the short-lived cache (a new UI tick, or after a write). */
+void battery_invalidate (void);
+
 /* TRUE when any Mains adapter reports online=1. */
 gboolean battery_ac_online (void);
 

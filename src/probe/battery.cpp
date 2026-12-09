@@ -67,8 +67,8 @@ battery_ac_online (void)
   return online;
 }
 
-void
-battery_read (BatInfo *o)
+static void
+battery_read_uncached (BatInfo *o)
 {
   memset (o, 0, sizeof *o);
   o->ok = FALSE;
@@ -160,4 +160,30 @@ battery_read (BatInfo *o)
   g_free (st);
   g_free (sp);
   g_free (d);
+}
+
+/* Several pages ask for the battery in one refresh; a 500 ms cache keeps
+ * that to one sysfs walk. acc_page_refresh() invalidates it per tick. */
+static BatInfo s_cache;
+static gint64  s_cache_at = 0;
+#define BATTERY_TTL_US (500 * 1000)
+
+void
+battery_invalidate (void)
+{
+  s_cache_at = 0;
+}
+
+void
+battery_read (BatInfo *o)
+{
+  gint64 now = g_get_monotonic_time ();
+  if (s_cache_at && now - s_cache_at < BATTERY_TTL_US)
+    {
+      *o = s_cache;
+      return;
+    }
+  battery_read_uncached (&s_cache);
+  s_cache_at = now;
+  *o = s_cache;
 }

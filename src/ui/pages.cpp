@@ -30,6 +30,7 @@
 #include "../probe/devs.h"
 #include "../probe/battery.h"
 #include "../probe/hwmon.h"
+#include "../probe/cpuinfo.h"
 #include "../probe/gpu.h"
 #include "../probe/display.h"
 #include "../probe/gpudev.h"
@@ -1669,13 +1670,10 @@ group_visible (const gchar *name)
   return !tab || g_strcmp0 (tab, name) == 0;
 }
 
-void
-acc_page_refresh (AccUI *u)
+static void
+refresh_battery (void)
 {
   gchar buf[128];
-  s_sync = TRUE;
-  (void) u;
-
   /* battery page */
   if (f_bat_status && group_visible ("battery"))
     {
@@ -1737,6 +1735,12 @@ acc_page_refresh (AccUI *u)
         }
     }
 
+}
+
+static void
+refresh_gpu (void)
+{
+  gchar buf[128];
   /* gpu page */
   if (f_gpu_name && group_visible ("gpu"))
     {
@@ -1975,6 +1979,12 @@ acc_page_refresh (AccUI *u)
         }
     }
 
+}
+
+static void
+refresh_display (void)
+{
+  gchar buf[128];
   /* display page */
   if (f_dsp_res && group_visible ("display"))
     {
@@ -2004,10 +2014,9 @@ acc_page_refresh (AccUI *u)
           for (gint i = 0; i < n; i++)
             {
               gchar *v = display_out_summary (&outs[i]);
+              GtkWidget *vl = NULL;
               gtk_box_append (GTK_BOX (f_dsp_outputs),
-                              w_row (outs[i].connector, NULL));
-              GtkWidget *last = gtk_widget_get_last_child (f_dsp_outputs);
-              GtkWidget *vl = gtk_widget_get_last_child (last);
+                              w_row (outs[i].connector, &vl));
               if (vl)
                 gtk_label_set_text (GTK_LABEL (vl), v);
               g_free (v);
@@ -2040,6 +2049,12 @@ acc_page_refresh (AccUI *u)
         }
     }
 
+}
+
+static void
+refresh_perf (void)
+{
+  gchar buf[128];
   /* perf page */
   if (f_fan_cpu && group_visible ("performance"))
     {
@@ -2065,11 +2080,22 @@ acc_page_refresh (AccUI *u)
                           : "—");
     }
 
+}
+
+static void
+refresh_profile (void)
+{
   /* the same live profile feeds the CPU-priority selector on the GPU page,
    * so sync captions and radios whichever of the two pages is visible */
   if (group_visible ("performance") || group_visible ("gpu"))
     prof_refresh ();
 
+}
+
+static void
+refresh_keyboard (void)
+{
+  gchar buf[128];
   /* keyboard backlight: honest level read from the LED class device; the
    * four level cards are disabled when this unit has no such LED */
   if (f_kbd_cur && group_visible ("keyboard"))
@@ -2089,6 +2115,11 @@ acc_page_refresh (AccUI *u)
         }
     }
 
+}
+
+static void
+refresh_settings (void)
+{
   /* settings page */
   if (f_helper)
     {
@@ -2128,6 +2159,11 @@ acc_page_refresh (AccUI *u)
       g_free (text);
     }
 
+}
+
+static void
+refresh_centers (void)
+{
   if (group_visible ("performance"))
     acc_monitor_refresh ();
   if (group_visible ("battery"))
@@ -2135,6 +2171,28 @@ acc_page_refresh (AccUI *u)
   if (group_visible ("gpu"))
     acc_gpu_center_refresh ();
 
+}
+
+void
+acc_page_refresh (AccUI *u)
+{
+  s_sync = TRUE;
+  (void) u;
+
+  /* one snapshot per tick: the probes are read once and shared by every
+   * page and monitor in this refresh, never carried over from the last */
+  battery_invalidate ();
+  hwmon_invalidate ();
+  cpuinfo_invalidate ();
+
+  refresh_battery ();
+  refresh_gpu ();
+  refresh_display ();
+  refresh_perf ();
+  refresh_profile ();
+  refresh_keyboard ();
+  refresh_settings ();
+  refresh_centers ();
   s_sync = FALSE;
 }
 

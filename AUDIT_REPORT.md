@@ -275,3 +275,34 @@ Files: `src/probe/hwmon.{h,cpp}`, `src/probe/cpuinfo.{h,cpp}`,
 Verification: clean build, `--check` 0 failures, `--self-test` reads fans and
 temperatures, EN + real AR/RTL GUI dumps, theme/language rebuild toggles all
 exit 0.
+
+---
+
+## Addendum 2 - stages D and F (implemented on request)
+
+**Stage D - one probe snapshot per tick.** `acc_page_refresh()` now starts
+each tick by invalidating the short-lived probe caches (`battery`,
+`hwmon`, `cpuinfo`), so every page and monitor in one refresh shares a
+single read and no value is carried over from the previous tick. The
+battery probe gained the same 500 ms cache as the other two. The deliberate
+3 s temperature cache stays inside hwmon: it is a freshness trade-off, not a
+duplicate read.
+
+**Stage F - per-page refresh functions.** The ~470-line `acc_page_refresh()`
+body was split into eight named functions (`refresh_battery`, `refresh_gpu`,
+`refresh_display`, `refresh_perf`, `refresh_profile`, `refresh_keyboard`,
+`refresh_settings`, `refresh_centers`), leaving the entry point as a short
+orchestrator with the per-tick snapshot and the group visibility guards.
+The Display connector rows now pass the value label out of `mc_row()`
+instead of reaching into the last child of the row.
+
+The split was verified per group on the real widget tree. It exposed one
+real regression, which is fixed: the extracted functions took `buf` as a
+pointer, so `sizeof buf` became 8 and labels were truncated ("19% Dis").
+Each function now owns a `gchar buf[128]`, and the labels read
+"15% Discharging", "2600 RPM", "0.0 / 6.0 GB" again.
+
+Measured after both stages: Battery ~5 ms, Performance ~31 ms, Graphics
+~51 ms per cold tick (only the open group). `make test`, the agent
+`--check`, the English and Arabic/RTL GUI dumps and the rebuild toggles all
+pass.
