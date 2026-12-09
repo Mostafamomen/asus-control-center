@@ -4,6 +4,7 @@
 #include "ctl.h"
 #include "commands.h"
 #include "hostcmd.h"
+#include "agent.h"
 #include "../probe/probe.h"
 #include <gio/gio.h>
 #include <string.h>
@@ -13,15 +14,33 @@
 
 static int s_last_exit = 0;   /* exit status of the last helper run */
 
+/* The agent advertises what it can do in GetInfo. A connected agent that
+ * does not advertise "hardware" cannot reach the helper, so it must not be
+ * reported as an available write path. */
+static gboolean
+agent_has_hardware (void)
+{
+  const gchar *caps = acc_agent_capabilities ();
+  if (!caps || !*caps)
+    return FALSE;
+  gchar **parts = g_strsplit (caps, ",", -1);
+  gboolean has = FALSE;
+  for (guint i = 0; parts[i] && !has; i++)
+    has = g_strcmp0 (g_strstrip (parts[i]), "hardware") == 0;
+  g_strfreev (parts);
+  return has;
+}
+
 gboolean
 acc_ctl_available (void)
 {
   /* the helper itself, here ... */
-  if (acc_path_exists (PKEXEC) && acc_path_exists (HELPER))
+  if (g_file_test (PKEXEC, G_FILE_TEST_IS_EXECUTABLE)
+      && g_file_test (HELPER, G_FILE_TEST_IS_EXECUTABLE))
     return TRUE;
-  /* ... or on the host, through the agent (a sandbox cannot see
-   * /usr/libexec) */
-  return acc_host_agent_ready ();
+  /* ... or on the host, through an agent that says it can run it (a
+   * sandbox cannot see /usr/libexec) */
+  return acc_host_agent_ready () && agent_has_hardware ();
 }
 
 gboolean

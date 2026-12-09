@@ -62,6 +62,9 @@ static GtkWidget *g_collapse_img = NULL;/* the toggle button's icon     */
 static GPtrArray *g_navlabels = NULL;   /* nav texts to hide            */
 static GPtrArray *g_navboxes = NULL;    /* nav rows to re-centre        */
 static gboolean   s_collapsed = FALSE;
+/* the refresh is paused while the window is not mapped (hidden), except
+ * for the first call of each window, which fills the widgets */
+static gboolean   s_refreshed = FALSE;
 
 /* nested Controls navigation: the parent row expands/collapses the six
  * category rows underneath it. The rows themselves never rebuild a page;
@@ -497,6 +500,7 @@ void
 acc_ui_boot (GtkApplication *app)
 {
   g_app = app;
+  s_refreshed = FALSE;
 
   /* the window was rebuilt (theme / language switch): start with empty
    * registries so no stale widget pointers survive */
@@ -558,6 +562,9 @@ acc_ui_boot (GtkApplication *app)
   }
   gtk_widget_add_css_class (cbtn, "flat");
   gtk_widget_set_tooltip_text (cbtn, acc_tr (ACC_T_SB_COLLAPSE));
+  gtk_accessible_update_property (GTK_ACCESSIBLE (cbtn),
+                                  GTK_ACCESSIBLE_PROPERTY_LABEL,
+                                  acc_tr (ACC_T_SB_COLLAPSE), -1);
   g_signal_connect (cbtn, "clicked", G_CALLBACK (sidebar_toggle_cb), NULL);
   gtk_header_bar_pack_start (GTK_HEADER_BAR (bar), cbtn);
 
@@ -588,6 +595,9 @@ acc_ui_boot (GtkApplication *app)
   }
   gtk_widget_add_css_class (rbtn, "flat");
   gtk_widget_set_tooltip_text (rbtn, acc_tr (ACC_T_TT_REFRESH));
+  gtk_accessible_update_property (GTK_ACCESSIBLE (rbtn),
+                                  GTK_ACCESSIBLE_PROPERTY_LABEL,
+                                  acc_tr (ACC_T_REFRESH), -1);
   g_signal_connect (rbtn, "clicked", G_CALLBACK (refresh_cb), NULL);
   gtk_header_bar_pack_end (GTK_HEADER_BAR (bar), rbtn);
 
@@ -601,6 +611,9 @@ acc_ui_boot (GtkApplication *app)
   }
   gtk_widget_add_css_class (tbtn, "flat");
   gtk_widget_set_tooltip_text (tbtn, acc_tr (ACC_T_TT_THEME));
+  gtk_accessible_update_property (GTK_ACCESSIBLE (tbtn),
+                                  GTK_ACCESSIBLE_PROPERTY_LABEL,
+                                  acc_tr (ACC_T_THEME), -1);
   g_signal_connect (tbtn, "clicked", G_CALLBACK (theme_cb), NULL);
   gtk_header_bar_pack_end (GTK_HEADER_BAR (bar), tbtn);
 
@@ -612,6 +625,9 @@ acc_ui_boot (GtkApplication *app)
     gtk_menu_button_set_child (GTK_MENU_BUTTON (mbtn), mi);
   }
   gtk_widget_set_tooltip_text (mbtn, acc_tr (ACC_T_TT_MENU));
+  gtk_accessible_update_property (GTK_ACCESSIBLE (mbtn),
+                                  GTK_ACCESSIBLE_PROPERTY_LABEL,
+                                  acc_tr (ACC_T_TT_MENU), -1);
   {
     GtkWidget *pop = gtk_popover_new ();
     GtkWidget *pbox = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
@@ -794,7 +810,11 @@ acc_ui_refresh (void)
 {
   if (!ui || !g_root)
     return;
+  /* no point in reading hardware and repainting a hidden window */
+  if (s_refreshed && !gtk_widget_get_mapped (g_root))
+    return;
   ui->syncing = TRUE;
   acc_page_refresh (NULL);
   ui->syncing = FALSE;
+  s_refreshed = TRUE;
 }

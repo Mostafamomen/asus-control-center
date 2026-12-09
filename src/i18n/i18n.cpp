@@ -268,6 +268,18 @@ static const gchar *const EN[] = {
   "GPU preference", "Auto", "Not detected", "Copy launch command", "Copied",
   "Full-charge capacity",
   "Integrated graphics", "Graphics offload",
+  "AC connected", "Voltage", "Identity", "Audio",
+  "Preferred", "Not exposed", "No GPU was detected.",
+  "No display connector was found.",
+  "No ALSA card list is available.", "No sound card was detected.",
+  "Ethernet", "Loopback", "No driver", "Unknown",
+  "Application", "GPU memory", "Type", "Compute", "Device open",
+  "Available", "Limited",
+  "No process is using the NVIDIA GPU right now.",
+  "No NVIDIA tool was found in PATH.",
+  "No graphics application was discovered.",
+  "Per-process GPU utilisation is not exposed by the NVIDIA driver, so it "
+  "is not shown. Memory is the driver's own figure for compute processes.",
 };
 
 static const gchar *const AR[] = {
@@ -532,6 +544,18 @@ static const gchar *const AR[] = {
   "تفضيل بطاقة الرسوميات", "تلقائي", "لم يُكتشف", "انسخ أمر التشغيل",
   "تم النسخ", "السعة الكاملة للشحن",
   "الرسوميات المدمجة", "تمرير الرسوميات",
+  "متصل بالتيار", "الجهد", "الهوية", "الصوت",
+  "المفضّل", "غير متاح", "لم يُكتشف أي GPU.",
+  "لم يُعثر على موصل شاشة.",
+  "قائمة بطاقات ALSA غير متاحة.", "لم تُكتشف بطاقة صوت.",
+  "إيثرنت", "واجهة محلية", "بدون مشغّل", "غير معروف",
+  "التطبيق", "ذاكرة GPU", "النوع", "حوسبة", "الجهاز مفتوح",
+  "متاح", "محدود",
+  "لا توجد عملية تستخدم بطاقة NVIDIA الآن.",
+  "لم تُعثر على أداة NVIDIA في PATH.",
+  "لم يُكتشف أي تطبيق رسوميات.",
+  "لا يوفّر مشغّل NVIDIA استهلاك GPU لكل عملية، لذا لا يُعرض. الذاكرة "
+  "هي رقم المشغّل لعمليات الحوسبة.",
 };
 
 /* count mismatch guard: arrays must both be exactly ACC_T_COUNT long.

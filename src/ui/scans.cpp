@@ -1163,6 +1163,9 @@ export_cb (GtkButton *b, gpointer data)
       g_list_store_append (filters, filter);
     }
   gtk_file_dialog_set_filters (d, G_LIST_MODEL (filters));
+  /* the dialog's setter is transfer-none: it holds its own reference,
+   * so the caller's reference is released here */
+  g_object_unref (filters);
 
   GtkWindow *parent = GTK_IS_WINDOW (acc_ui_root ())
     ? GTK_WINDOW (acc_ui_root ()) : NULL;

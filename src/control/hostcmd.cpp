@@ -93,8 +93,8 @@ static gboolean
 helper_local (const gchar *action, const gchar *value,
               gint *exit_code, gchar **err)
 {
-  if (!g_file_test (PKEXEC, G_FILE_TEST_EXISTS)
-      || !g_file_test (HELPER, G_FILE_TEST_EXISTS))
+  if (!g_file_test (PKEXEC, G_FILE_TEST_IS_EXECUTABLE)
+      || !g_file_test (HELPER, G_FILE_TEST_IS_EXECUTABLE))
     {
       if (err)
         *err = g_strdup ("helper not installed");

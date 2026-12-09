@@ -43,8 +43,6 @@ finish-args:
   # It is the narrowest filesystem permission there is: one directory,
   # inside the runtime dir, owned by the user.
   - --filesystem=xdg-run/dconf
-  # the Software portal - the software centre button
-  - --talk-name=org.freedesktop.portal.Desktop
 
 modules:
   - name: asuscraft

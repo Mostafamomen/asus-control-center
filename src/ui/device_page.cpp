@@ -74,7 +74,7 @@ fill_gpus (void)
   gint n = gpudev_read (g, 8);
   if (n == 0)
     {
-      gtk_box_append (GTK_BOX (d_gpus), mc_label ("No GPU was detected.", "foot", 0));
+      gtk_box_append (GTK_BOX (d_gpus), mc_label (acc_tr (ACC_T_NO_GPU), "foot", 0));
       return;
     }
   for (gint i = 0; i < n; i++)
@@ -95,7 +95,7 @@ fill_outputs (void)
   if (n == 0)
     {
       gtk_box_append (GTK_BOX (d_outputs),
-                      mc_label ("No display connector was found.", "foot", 0));
+                      mc_label (acc_tr (ACC_T_NO_CONNECTOR), "foot", 0));
       return;
     }
   for (gint i = 0; i < n; i++)
@@ -126,10 +126,12 @@ fill_net (void)
       gchar *drvpath = g_file_read_link (drvlink, NULL);
       gchar *drv = drvpath ? g_path_get_basename (drvpath) : NULL;
       gchar *v = g_strdup_printf ("%s · %s · %s",
-                                 wireless ? "Wi-Fi"
-                                 : strcmp (n, "lo") == 0 ? "loopback" : "Ethernet",
-                                 drv ? drv : "no driver",
-                                 oper ? oper : "unknown");
+                                 wireless ? acc_tr (ACC_T_WIFI)
+                                 : strcmp (n, "lo") == 0
+                                   ? acc_tr (ACC_T_LOOPBACK)
+                                   : acc_tr (ACC_T_ETHERNET),
+                                 drv ? drv : acc_tr (ACC_T_NO_DRIVER),
+                                 oper ? oper : acc_tr (ACC_T_UNKNOWN));
       gtk_box_append (GTK_BOX (d_net), kv (n, v));
       g_free (v);
       g_free (drv);
@@ -151,7 +153,7 @@ fill_audio (void)
   if (!g_file_get_contents ("/proc/asound/cards", &txt, NULL, NULL))
     {
       gtk_box_append (GTK_BOX (d_audio),
-                      mc_label ("No ALSA card list is available.", "foot", 0));
+                      mc_label (acc_tr (ACC_T_NO_ALSA), "foot", 0));
       return;
     }
   gchar **lines = g_strsplit (txt, "\n", -1);
@@ -168,7 +170,7 @@ fill_audio (void)
     }
   if (!any)
     gtk_box_append (GTK_BOX (d_audio),
-                    mc_label ("No sound card was detected.", "foot", 0));
+                    mc_label (acc_tr (ACC_T_NO_SOUND), "foot", 0));
   g_strfreev (lines);
   g_free (txt);
 }
@@ -180,16 +182,16 @@ fill_input (void)
   gchar *kf = acc_dev_kbd_led_file ();
   gint lvl = kf ? acc_read_int (kf, -1) : -1;
   gchar *kv_txt = lvl >= 0 ? g_strdup_printf ("%d / 3", lvl)
-                          : g_strdup ("not exposed");
-  gtk_box_append (GTK_BOX (d_input), kv ("Keyboard backlight", kv_txt));
+                          : g_strdup (acc_tr (ACC_T_NOT_EXPOSED));
+  gtk_box_append (GTK_BOX (d_input), kv (acc_tr (ACC_T_KBD), kv_txt));
   g_free (kv_txt);
   g_free (kf);
   gtk_box_append (GTK_BOX (d_input),
-                  kv ("Touchpad",
+                  kv (acc_tr (ACC_T_TOUCHPAD),
                       acc_touchpad_available ()
                       ? (acc_touchpad_backend ()[0]
-                         ? acc_touchpad_backend () : "supported")
-                      : "not available on this desktop"));
+                         ? acc_touchpad_backend () : acc_tr (ACC_T_AVAILABLE))
+                      : acc_tr (ACC_T_TOUCHPAD_UNSUPPORTED)));
 }
 
 GtkWidget *
@@ -216,10 +218,10 @@ acc_device_page (void)
   gtk_box_append (GTK_BOX (box), mem);
 
   GtkWidget *bat = mc_panel (acc_tr (ACC_T_CARD_BATTERY));
-  gtk_box_append (GTK_BOX (bat), mc_row ("Identity", &d_batid));
+  gtk_box_append (GTK_BOX (bat), mc_row (acc_tr (ACC_T_IDENTITY), &d_batid));
   gtk_box_append (GTK_BOX (bat), mc_row (acc_tr (ACC_T_CARD_BATTERY), &d_bat));
   gtk_box_append (GTK_BOX (bat), mc_row (acc_tr (ACC_T_POWER_SRC), &d_ac));
-  gtk_box_append (GTK_BOX (bat), mc_row ("Voltage", &d_volt));
+  gtk_box_append (GTK_BOX (bat), mc_row (acc_tr (ACC_T_VOLTAGE), &d_volt));
   gtk_box_append (GTK_BOX (box), bat);
 
   GtkWidget *disp = mc_panel (acc_tr (ACC_T_HW_DISPLAY));
@@ -239,7 +241,7 @@ acc_device_page (void)
   gtk_box_append (GTK_BOX (net), d_net);
   gtk_box_append (GTK_BOX (box), net);
 
-  GtkWidget *aud = mc_panel ("Audio");
+  GtkWidget *aud = mc_panel (acc_tr (ACC_T_AUDIO));
   d_audio = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
   gtk_box_append (GTK_BOX (aud), d_audio);
   gtk_box_append (GTK_BOX (box), aud);
@@ -277,7 +279,8 @@ acc_device_refresh (void)
   else
     set (d_batid, "—");
   set (d_bat, b.ok ? "%d%% · %s" : "—", b.capacity, acc_status_tr (b.status));
-  set (d_ac, "%s", b.ac_online ? "AC connected" : "Battery");
+  set (d_ac, "%s", b.ac_online ? acc_tr (ACC_T_AC_CONNECTED)
+                                : acc_tr (ACC_T_PROF_ON_BAT));
   set (d_volt, b.voltage_v > 0 ? "%.2f V" : "—", b.voltage_v);
 
   DispInfo dp;

@@ -24,7 +24,7 @@
 #include <string.h>
 
 static GtkWidget *s_devbox, *s_procbox, *s_procnote, *s_toolbox, *s_appbox;
-static gint64 s_proc_at, s_tool_at, s_app_at;
+static gint64 s_dev_at, s_proc_at, s_tool_at, s_app_at;
 
 static void
 clear_box (GtkWidget *box)
@@ -58,6 +58,12 @@ refresh_devices (void)
 {
   if (!s_devbox)
     return;
+  /* rebuilding every card every 2 s throws away hover/focus state for no
+   * gain: GPU hotplug is rare, so the list is refreshed at most every 30 s */
+  gint64 now = g_get_monotonic_time () / G_USEC_PER_SEC;
+  if (now - s_dev_at < 30)
+    return;
+  s_dev_at = now;
   clear_box (s_devbox);
 
   GpuDev devs[8];
@@ -65,7 +71,7 @@ refresh_devices (void)
   if (n == 0)
     {
       gtk_box_append (GTK_BOX (s_devbox),
-                      mc_label ("No DRM GPU was found.", "foot", 0));
+                      mc_label (acc_tr (ACC_T_NO_GPU), "foot", 0));
       return;
     }
 
@@ -114,8 +120,7 @@ refresh_procs (void)
   if (p->len == 0)
     {
       gtk_box_append (GTK_BOX (s_procbox),
-                      mc_label ("No process is using the NVIDIA GPU right now.",
-                                "foot", 0));
+                      mc_label (acc_tr (ACC_T_NO_PROCESS_GPU), "foot", 0));
       nvprocs_free (p);
       return;
     }
@@ -123,7 +128,8 @@ refresh_procs (void)
   GtkWidget *grid = gtk_grid_new ();
   gtk_grid_set_row_spacing (GTK_GRID (grid), 4);
   gtk_grid_set_column_spacing (GTK_GRID (grid), 14);
-  const gchar *heads[] = { "Application", "PID", "GPU memory", "Type" };
+  const gchar *heads[] = { acc_tr (ACC_T_APPLICATION), "PID",
+                             acc_tr (ACC_T_GPU_MEMORY), acc_tr (ACC_T_TYPE) };
   for (int i = 0; i < 4; i++)
     {
       GtkWidget *l = mc_label (heads[i], "dim", 0);
@@ -148,7 +154,7 @@ refresh_procs (void)
       gtk_grid_attach (GTK_GRID (grid), mc_label (mem, "val", 0), 2, row, 1, 1);
       g_free (mem);
       gtk_grid_attach (GTK_GRID (grid),
-                       mc_label (n->compute ? "compute" : "device open",
+                       mc_label (acc_tr (n->compute ? ACC_T_COMPUTE : ACC_T_DEVICE_OPEN),
                                  "val", 0), 3, row, 1, 1);
     }
   gtk_box_append (GTK_BOX (s_procbox), grid);
@@ -156,9 +162,7 @@ refresh_procs (void)
 
   if (s_procnote)
     gtk_label_set_text (GTK_LABEL (s_procnote),
-                        "Per-process GPU utilisation is not exposed by the "
-                        "NVIDIA driver, so it is not shown. Memory is the "
-                        "driver's own figure for compute processes.");
+                        acc_tr (ACC_T_NVIDIA_PROC_NOTE));
 }
 
 /* -------------------------------------------------------------- tools */
@@ -178,7 +182,7 @@ refresh_tools (void)
   if (n == 0)
     {
       gtk_box_append (GTK_BOX (s_toolbox),
-                      mc_label ("No NVIDIA tool was found in PATH.", "foot", 0));
+                      mc_label (acc_tr (ACC_T_NO_NVIDIA_TOOL), "foot", 0));
       return;
     }
   for (gint i = 0; i < n; i++)
@@ -190,7 +194,7 @@ refresh_tools (void)
       if (t[i].version[0])
         gtk_box_append (GTK_BOX (row), mc_label (t[i].version, "dim", 0));
       gtk_box_append (GTK_BOX (row),
-                      mc_label (t[i].compatible ? "available" : "limited",
+                      mc_label (acc_tr (t[i].compatible ? ACC_T_AVAILABLE : ACC_T_LIMITED),
                                 t[i].compatible ? "supok" : "supno", 0));
       gtk_widget_set_tooltip_text (row, t[i].purpose);
       gtk_box_append (GTK_BOX (s_toolbox), row);
@@ -238,15 +242,14 @@ refresh_apps (void)
       gtk_box_append (GTK_BOX (row), nm);
       gtk_box_append (GTK_BOX (row), mc_label (a->source, "dim", 0));
       gtk_box_append (GTK_BOX (row),
-                      mc_label (now_using ? "running" : "installed",
+                      mc_label (acc_tr (now_using ? ACC_T_RUNNING : ACC_T_INSTALLED),
                                 now_using ? "supok" : "dim", 0));
       gtk_box_append (GTK_BOX (s_appbox), row);
       shown++;
     }
   if (shown == 0)
     gtk_box_append (GTK_BOX (s_appbox),
-                    mc_label ("No graphics application was discovered.",
-                              "foot", 0));
+                    mc_label (acc_tr (ACC_T_NO_GRAPHICS_APP), "foot", 0));
   g_hash_table_destroy (names);
   nvprocs_free (nv);
 }
@@ -302,5 +305,5 @@ void
 acc_gpu_center_teardown (void)
 {
   s_devbox = s_procbox = s_procnote = s_toolbox = s_appbox = NULL;
-  s_proc_at = s_tool_at = s_app_at = 0;
+  s_dev_at = s_proc_at = s_tool_at = s_app_at = 0;
 }
