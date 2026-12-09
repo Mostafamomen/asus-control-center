@@ -1,3 +1,18 @@
+asus-control-center (2.0.0) unstable; urgency=medium
+
+  * ASUS Control Center 2.0: exactly two primary sections, Controls and
+    Scans.
+  * Controls groups battery, performance, GPU, display, keyboard and
+    touchpad. Scans adds structured read-only detection, ASUS integration
+    and capability results with an exportable report, and keeps the
+    detailed diagnostics.
+  * Removed the generic PC Manager, System Manager, Software Center, Quick
+    Actions and the duplicate System Testing page.
+  * Pruned the host command table to the commands the remaining features
+    use. The whitelist helper and its polkit action are unchanged.
+
+ -- Mostafa Momen <mostafamomen6521@gmail.com>  Wed, 09 Dec 2026 12:00:00 +0300
+
 asus-control-center (1.2.5) unstable; urgency=medium
 
   * The Flatpak distribution, plus the separately packaged host agent

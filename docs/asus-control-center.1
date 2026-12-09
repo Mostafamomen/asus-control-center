@@ -1,22 +1,34 @@
-.TH ASUS-CONTROL-CENTER 1 "November 2026" "asus-control-center 1.0.0" "User Commands"
+.TH ASUS-CONTROL-CENTER 1 "December 2026" "asus-control-center 2.0.0" "User Commands"
 .SH NAME
-asus-control-center \- battery, performance, GPU and display controls for ASUS laptops
+asus-control-center \- ASUS laptop controls, hardware detection and diagnostics
 .SH SYNOPSIS
 .B asus-control-center
-.RB [ \-\-specs | \-\-self\-test ]
+.RB [ \-\-specs | \-\-self\-test | \-\-check | \-\-version ]
 .SH DESCRIPTION
 .B asus-control-center
-is a GTK 4 / libadwaita app that shows the hardware of an ASUS laptop and
-the controls its firmware exposes: battery charge limit and charging mode,
-performance profile, GPU MUX and iGPU-only mode, keyboard backlight, fan and
-temperature readings, and display dimming.
+is a GTK 4 / libadwaita app with two sections.
+.PP
+.B Controls
+holds the settings the firmware exposes: battery charge limit and charging
+mode, performance profile, GPU MUX, keyboard backlight, display backlight and
+OLED dimming, touchpad and night light. Every control shows its current state,
+and a control the laptop does not expose stays disabled with the reason.
+.PP
+.B Scans
+is read-only. It identifies the hardware, checks ASUS compatibility, detects
+the ASUS Linux services and kernel interfaces, and reports each capability
+with an explicit status (Supported, Detected, Needs verification, Warning,
+Failed, Not available) plus a text report export. The detailed diagnostic
+checks are in the second Scans tab. A scan never writes to the hardware.
 .PP
 Controls that change hardware run
 .I /usr/libexec/asus-control-center/acc-helper
 through
 .BR pkexec (1),
-which asks for an administrator password. The helper accepts only a fixed
-list of actions and values.
+which asks for an administrator password, or the ASUS
+.B asusd
+service where it is installed. The helper accepts only a fixed list of
+actions and values.
 .SH OPTIONS
 .TP
 .B \-\-specs
@@ -27,6 +39,13 @@ exit. Nothing is written.
 Same report as
 .BR \-\-specs ,
 then check the sign-in crypto. Exits non-zero if that check fails.
+.TP
+.B \-\-check
+Run the pure-logic assertions (command table, helper whitelist, MUX request
+lifecycle). No hardware is touched.
+.TP
+.B \-\-version
+Print the version and exit.
 .SH ENVIRONMENT
 .TP
 .B ACC_DEBUG
@@ -37,11 +56,13 @@ When set, print debugging output to standard error.
 Stylesheets, images and the bundled Soft Brightness Plus GNOME Shell
 extension.
 .TP
+.I ~/.config/asus-control-center/settings.conf
+The local account, language, theme and UI preferences.
+.TP
 .I ~/.local/share/gnome-shell/extensions/soft-brightness-plus@joelkitching.com/
 Where the extension is copied when OLED dimming is turned on.
 .SH SEE ALSO
 .BR asusctl (1),
-.BR supergfxctl (1),
 .BR pkexec (1)
 .SH BUGS
 https://github.com/Mostafamomen/asus-control-center/issues

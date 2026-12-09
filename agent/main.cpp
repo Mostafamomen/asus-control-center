@@ -711,11 +711,6 @@ self_check (void)
   expect (acc_command_from_id (NULL) == -1, "a NULL id is refused");
 
   g_print ("the argument rules\n");
-  expect (acc_command_arg_ok (ACC_CMD_WIFI_SSID, "wlo1"), "wlo1 is a valid interface");
-  expect (!acc_command_arg_ok (ACC_CMD_WIFI_SSID, "-rfkill"),
-          "an argument that looks like a flag is refused");
-  expect (!acc_command_arg_ok (ACC_CMD_WIFI_SSID, "wlo1; rm -rf /"),
-          "an argument with a shell metacharacter is refused");
   expect (acc_command_arg_ok (ACC_CMD_SERVICE_ACTIVE, "asusd"),
           "asusd is an allowed service");
   expect (!acc_command_arg_ok (ACC_CMD_SERVICE_ACTIVE, "sshd"),
@@ -728,11 +723,6 @@ self_check (void)
           "a boot id is allowed");
   expect (!acc_command_arg_ok (ACC_CMD_JOURNAL_MUX, "abc; reboot"),
           "a boot id with a metacharacter is refused");
-  expect (acc_command_arg_ok (ACC_CMD_GNOME_EXT_ENABLE,
-                              "soft-brightness-plus@joelkitching.com"),
-          "an extension uuid is allowed");
-  expect (!acc_command_arg_ok (ACC_CMD_GNOME_EXT_ENABLE, "not-a-uuid"),
-          "a string that is not a uuid is refused");
   expect (acc_command_arg_ok (ACC_CMD_NL_KDE_SET, "true"),
           "true is an allowed night-light value");
   expect (!acc_command_arg_ok (ACC_CMD_NL_KDE_SET, "yes"),
@@ -770,17 +760,6 @@ self_check (void)
     gchar **argv = acc_command_argv ((AccCommand) 9999, NULL, &err);
     expect (argv == NULL, "an unknown command builds no argv at all");
     g_strfreev (argv);
-    g_free (err);
-  }
-
-  g_print ("the loaded modules (no program needed)\n");
-  {
-    gchar *out = NULL, *err = NULL;
-    gint code = -1;
-    gboolean ok = acc_command_run_local (ACC_CMD_LOADED_MODULES, NULL,
-                                        &out, &code, &err);
-    expect (ok && code == 0, "/proc/modules is readable");
-    g_free (out);
     g_free (err);
   }
 

@@ -8,8 +8,6 @@
 
 #include "i18n/i18n.h"
 #include "ui/window.h"
-#include "ui/home.h"
-#include "ui/sysmgr.h"
 #include "ui/login.h"
 #include "user/user.h"
 #include "control/backlight.h"
@@ -565,12 +563,10 @@ unit_checks (void)
           "asusd is an allowed service");
   expect (!acc_command_arg_ok (ACC_CMD_SERVICE_ACTIVE, "sshd"),
           "another service is refused");
-  expect (!acc_command_arg_ok (ACC_CMD_WIFI_SSID, "-rfkill"),
+  expect (!acc_command_arg_ok (ACC_CMD_SERVICE_ACTIVE, "-rfkill"),
           "an argument that looks like a flag is refused");
   expect (!acc_command_arg_ok (ACC_CMD_SMART_HEALTH, "/dev/sdb"),
           "an unknown block device is refused");
-  expect (!acc_command_arg_ok (ACC_CMD_GNOME_EXT_ENABLE, "not-a-uuid"),
-          "a string that is not an extension uuid is refused");
 
   g_print ("the helper whitelist\n");
   expect (acc_command_helper_action_ok ("set-perf"),
@@ -616,8 +612,8 @@ main (int argc, char **argv)
     {
       self_test ();
       acc_brightness_shutdown ();
-      /* non-zero so `make test` fails when the sign-in crypto or System Manager self-test is broken */
-      return (acc_user_selftest () && acc_sysmgr_selftest ()) ? 0 : 1;
+      /* non-zero so `make test` fails when the sign-in crypto self-test is broken */
+      return acc_user_selftest () ? 0 : 1;
     }
 
   /* arabic is the default language of the project */

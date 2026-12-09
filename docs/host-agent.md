@@ -67,23 +67,14 @@ The table (also in `src/control/commands.cpp`):
 
 | id | program | argument | what it is for |
 |---|---|---|---|
-| `wifi-ssid` | `iw` | the interface name | the SSID |
 | `service-active` | `systemctl` | `asusd` / `supergfxd` / `asus-shutdown` | is the service running |
+| `service-enabled` | `systemctl` | `asusd` / `supergfxd` / `asus-shutdown` | is the service enabled |
 | `package-updates` | `dnf` | — | pending package updates |
-| `apt-updates` | `apt-get` | — | pending package updates (Debian) |
 | `firmware-updates` | `fwupdmgr` | — | pending firmware updates |
 | `flatpak-updates` | `flatpak` | — | pending Flatpak updates |
-| `flatpak-list` | `flatpak` | — | the installed user applications |
-| `flatpak-uninstall` | `flatpak` | the application id | remove a user application |
-| `loaded-modules` | *(built in: `/proc/modules`)* | — | the loaded kernel modules |
-| `bluetooth-adapters` | `bluetoothctl` | — | is there a Bluetooth adapter |
 | `smart-health` | `smartctl` | a device from a fixed list | the SMART health |
 | `nvidia-smi` | `nvidia-smi` | — | the NVIDIA telemetry |
 | `journal-mux` | `journalctl` | the boot id | why a queued GPU switch failed |
-| `gnome-extensions-enabled` | `gnome-extensions` | — | the enabled extensions |
-| `gnome-extensions-disabled` | `gnome-extensions` | — | the disabled extensions |
-| `gnome-extension-enable` | `gnome-extensions` | the extension uuid | enable an extension |
-| `gnome-extension-disable` | `gnome-extensions` | the extension uuid | disable an extension |
 | `nightlight-kde-get` | `kreadconfig5/6` | — | the KDE night colour state |
 | `nightlight-kde-set` | `kwriteconfig5/6` | `true` / `false` | the KDE night colour |
 | `nightlight-kde-reload` | `qdbus*` | `true` / `false` | ask KWin to reload |

@@ -48,18 +48,19 @@ flatpak-builder --user --install build \
 in `unit_checks()` (`src/main.cpp`) reached via `--check`; add new cases there, not in a
 new framework.
 
-**`make test` is currently broken in this working copy** and cannot be used as a gate:
-it depends on `launcher-bin`, and `launcher/launcher.gresource.xml` (plus `style.css` and
-`launcher/data/`) are **missing**, so `make -C launcher` fails with *"No rule to make
-target 'launcher.gresource.xml'"*. This is pre-existing (those assets were never in this
-copy), not something you broke. Use `./asus-control-center --check` for the logic gate.
+`make test` now runs `--check`, a syntax check of `data/acc-helper` and `--self-test`.
+(The old target also built the unrelated `launcher/` binary, whose assets are missing in
+this copy; that dependency was dropped.) Use `./asus-control-center --check` for the
+logic gate and `make -C agent check` for the agent's.
 
 Packaging (needs sudo the first time, for build deps): `packaging/build-rpm.sh`
 (builds **both** the app RPM and the agent RPM), `packaging/build-deb.sh` → `dist/`.
 
-**This working copy is not a Git repository** (root and subdirectories alike). `make dist`
-(`git archive`), the release checklist's tag/push steps, and any `git log`/`git diff` will
-fail. Do not assume history exists, and do not try to create a repo to make them work.
+**This working copy is now a local Git repository** created for the 2.0 refactor: the
+1.2.5 tree is the baseline commit and all work is on branch `refactor/2.0`. It has no
+remote and is not the upstream history, so the release checklist's tag/push steps still
+do not apply here. The upstream branches (`1.25`, `release/1.2.5`, `main`) were only read,
+never modified.
 
 `launcher/` is a **separate small C++ binary** (`launcher.cpp`, GTK4) built by
 `make -C launcher`; `make` at the root does not build it.
@@ -87,16 +88,17 @@ anything unfamiliar. Shape:
   (logind `Session.SetBrightness`), `sbp_local.cpp` (installs/enables the bundled
   extension), `softdim.cpp` (the app's wrapper around it), `nlsettings.cpp` (the GNOME
   night light), `nightlight.cpp` (GNOME and KDE), `touchpadctl.cpp` (the desktop's own
-  touchpad setting), `portal.cpp` (the XDG portals), `brightness.cpp` (OLED dim via the
-  extension's GSettings key).
+  touchpad setting), `brightness.cpp` (OLED dim via the extension's GSettings key).
 - `agent/` — the **host agent**, a separate component and a separate package. It owns one
   session-bus name (`io.github.asuscontrolcenter.Agent`) and runs the commands of
   `src/control/commands.cpp` on the host. See `docs/host-agent.md`.
 - `flatpak/` — the Flatpak manifest. The Flatpak has its own lower-case application id
   (`io.github.asuscontrolcenter.asuscraft`); the native id is unchanged.
 - `src/ui/` — GTK4 UI; `mcui.cpp` is the reusable component kit, `theme.css` /
-  `theme-dark.css` the two skins.
-- `src/user/` — local account, `settings.conf`, salted SHA-256 password.
+  `theme-dark.css` the two skins. `window.cpp` owns the frame, `controls.cpp` the
+  Controls section (six groups over `pages.cpp`) and `scans.cpp` the Scans section
+  (structured scan + `sysdiag.cpp` in its diagnostics tab).
+- `src/user/` — local account, `settings.conf`, PBKDF2-HMAC-SHA256 password.
 
 ## 3. Invariants an agent must not break
 
@@ -141,9 +143,10 @@ From `docs/security.md` and `docs/code-guide.md`:
 - **Two skins, one set of class names**: `theme.css` and `theme-dark.css` must define the
   same class names; the palette is fixed (light `#F5F7FA` canvas, `#006CE1` accent, …).
   Never hard-code a colour outside the palette.
-- **Stable page IDs** are 1:1 between the sidebar rows, the stack pages and the dashboard
-  ">" buttons: `home, battery, gpu, display, performance, system, apps, settings`. This
-  mapping is machine-checked — keep it that way.
+- **The primary navigation has exactly two entries**: `controls` and `scans`. Settings
+  is a secondary stack page opened from the header menu. Old page ids are mapped by
+  `resolve_page()` (`window.cpp`) and `acc_controls_select()` (`controls.cpp`); keep
+  that mapping when renaming a group.
 - `src/ui/theme.cpp` owns the light/dark preference keyfile and the stylesheet path; both the
   header button and the Settings switch call `acc_ui_theme_toggle()`, which rebuilds the
   window.

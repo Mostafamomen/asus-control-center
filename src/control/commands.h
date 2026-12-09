@@ -19,29 +19,17 @@
 G_BEGIN_DECLS
 
 typedef enum {
-  ACC_CMD_WIFI_SSID = 0,      /* iw dev <iface> link            */
-  ACC_CMD_SERVICE_ACTIVE,      /* systemctl is-active <service>  */
+  ACC_CMD_SERVICE_ACTIVE = 0,  /* systemctl is-active <service>  */
   ACC_CMD_SERVICE_ENABLED,     /* systemctl is-enabled <service> */
   ACC_CMD_PACKAGE_UPDATES,     /* dnf check-update              */
-  ACC_CMD_APT_UPDATES,         /* apt-get -s upgrade            */
-  ACC_CMD_RPM_LIST,            /* rpm -qa                       */
-  ACC_CMD_LSPCI,               /* lspci                         */
   ACC_CMD_FIRMWARE_UPDATES,    /* fwupdmgr get-updates          */
   ACC_CMD_FLATPAK_UPDATES,     /* flatpak remote-ls --updates   */
-  ACC_CMD_FLATPAK_LIST,        /* flatpak list --app            */
-  ACC_CMD_FLATPAK_UNINSTALL,   /* flatpak uninstall --user <id> */
-  ACC_CMD_LOADED_MODULES,      /* builtin: /proc/modules        */
-  ACC_CMD_BLUETOOTH_ADAPTERS,  /* bluetoothctl list             */
   ACC_CMD_SMART_HEALTH,        /* smartctl -H <device>          */
-  ACC_CMD_NVIDIA_SMI,          /* nvidia-smi --query-gpu=...    */
-  ACC_CMD_JOURNAL_MUX,         /* journalctl -b <bootid> -g ... */
-  ACC_CMD_GNOME_EXT_ENABLED,   /* gnome-extensions list --enabled  */
-  ACC_CMD_GNOME_EXT_DISABLED,  /* gnome-extensions list --disabled */
-  ACC_CMD_GNOME_EXT_ENABLE,    /* gnome-extensions enable <uuid>*/
-  ACC_CMD_GNOME_EXT_DISABLE,   /* gnome-extensions disable <id> */
+  ACC_CMD_JOURNAL_MUX,        /* journalctl -b <bootid> -g ... */
   ACC_CMD_NL_KDE_GET,          /* kreadconfig --file kwinrc ... */
   ACC_CMD_NL_KDE_SET,          /* kwriteconfig --file kwinrc... */
   ACC_CMD_NL_KDE_RELOAD,       /* qdbus org.kde.KWin ...        */
+  ACC_CMD_NVIDIA_SMI,         /* nvidia-smi --query-gpu=...    */
   ACC_CMD_COUNT
 } AccCommand;
 

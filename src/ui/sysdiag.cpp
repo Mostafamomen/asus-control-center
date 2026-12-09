@@ -909,31 +909,31 @@ static const HcDef hc_defs[HC_COUNT] = {
     "hardware", "Fan modes", "أوضاع المروحة" },
   { "media-memory-symbolic", "Memory usage", "استهلاك الذاكرة",
     "Below 85% in use", "أقل من 85٪ مستخدمة",
-    "sysmgr", "Open System Manager", "فتح مدير النظام" },
+    NULL, NULL, NULL },
   { "drive-harddisk-symbolic", "Storage space", "مساحة التخزين",
     "At least 15% free on /", "15٪ متاحة على الأقل في /",
-    "sysmgr", "Storage Manager", "مدير التخزين" },
+    NULL, NULL, NULL },
   { "utilities-system-monitor-symbolic", "CPU load", "حمل المعالج",
     "1-minute load below CPU count", "حمل الدقيقة أقل من عدد الأنوية",
-    "sysmgr", "Process Manager", "مدير العمليات" },
+    NULL, NULL, NULL },
   { "emblem-system-symbolic", "ASUS service (asusd)", "خدمة ASUS (asusd)",
     "asusd active", "asusd نشطة",
-    "support", "Support", "الدعم" },
+    NULL, NULL, NULL },
   { "video-display-symbolic", "NVIDIA driver", "تعريف NVIDIA",
     "Driver loaded when an NVIDIA GPU exists", "التعريف محمّل عند وجود بطاقة NVIDIA",
-    "softcenter", "Drivers", "التعريفات" },
+    "gpu", "GPU settings", "إعدادات بطاقة الرسوميات" },
   { "video-joined-displays-symbolic", "GPU mode", "وضع بطاقة الرسوميات",
     "Hybrid or Ultimate, no conflicting supergfxd", "Hybrid أو Ultimate دون تعارض مع supergfxd",
     "hardware", "GPU settings", "إعدادات بطاقة الرسوميات" },
   { "system-software-update-symbolic", "System updates", "تحديثات النظام",
     "No pending package updates", "لا توجد تحديثات حزم معلّقة",
-    "softcenter", "Software Center", "مركز البرمجيات" },
+    NULL, NULL, NULL },
   { "application-x-firmware-symbolic", "Firmware updates", "تحديثات البرمجية الثابتة",
     "No pending firmware updates (fwupd)", "لا توجد تحديثات برمجية ثابتة (fwupd)",
-    "softcenter", "Software Center", "مركز البرمجيات" },
+    NULL, NULL, NULL },
   { "system-software-install-symbolic", "Flatpak apps", "تطبيقات Flatpak",
     "No pending Flatpak updates", "لا توجد تحديثات Flatpak معلّقة",
-    "softcenter", "Software Center", "مركز البرمجيات" },
+    NULL, NULL, NULL },
 };
 
 static GtkWidget *hc_val[HC_COUNT], *hc_pill[HC_COUNT],
@@ -1508,45 +1508,6 @@ acc_sysdiag_page (AccUI *u)
     g_signal_connect (cp, "clicked", G_CALLBACK (copy_cb), NULL);
     gtk_box_append (GTK_BOX (bar), cp);
     gtk_box_append (GTK_BOX (page), bar);
-  }
-
-  /* ---- System Testing shortcut panel ---- */
-  {
-    GtkWidget *panel = mc_card ();
-    GtkWidget *row   = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
-
-    GtkWidget *im = gtk_image_new_from_icon_name ("media-playback-start-symbolic");
-    gtk_image_set_pixel_size (GTK_IMAGE (im), 20);
-    gtk_widget_add_css_class (im, "cardicon");
-    gtk_widget_set_valign (im, GTK_ALIGN_CENTER);
-
-    GtkWidget *col = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
-    gtk_widget_set_hexpand (col, TRUE);
-    gtk_widget_set_valign (col, GTK_ALIGN_CENTER);
-    gtk_box_append (GTK_BOX (col),
-                    mc_title (acc_i18n_lang () == ACC_LANG_AR
-                              ? "اختبار النظام" : "System Testing"));
-    GtkWidget *sub = mc_label (
-        acc_i18n_lang () == ACC_LANG_AR
-        ? "اختبارات تفاعلية للوحة اللمس والمكبر والميكروفون والكاميرا والشبكة."
-        : "Interactive tests for touchpad, speaker, microphone, camera, and network.",
-        "caption", 0);
-    gtk_label_set_wrap (GTK_LABEL (sub), TRUE);
-    gtk_label_set_max_width_chars (GTK_LABEL (sub), 60);
-    gtk_box_append (GTK_BOX (col), sub);
-
-    GtkWidget *btn = mc_primary (acc_i18n_lang () == ACC_LANG_AR
-                                 ? "فتح" : "Open");
-    gtk_widget_set_valign (btn, GTK_ALIGN_CENTER);
-    g_signal_connect_swapped (btn, "clicked",
-                              G_CALLBACK (acc_ui_nav_to),
-                              (gpointer) "systest");
-
-    gtk_box_append (GTK_BOX (row), im);
-    gtk_box_append (GTK_BOX (row), col);
-    gtk_box_append (GTK_BOX (row), btn);
-    gtk_box_append (GTK_BOX (panel), row);
-    gtk_box_append (GTK_BOX (page), panel);
   }
 
   /* ---- Hardware Checks group ---- */

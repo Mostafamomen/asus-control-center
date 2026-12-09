@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=ASUSCraft
+Name=ASUS Control Center
 Comment=Intelligent ASUS Laptop Management
 Exec=@BIN@/asus-control-center
 Icon=io.github.asuscontrolcenter.AsusControlCenter

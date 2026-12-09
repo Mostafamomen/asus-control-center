@@ -52,6 +52,11 @@ gnome_usable (void)
 gboolean
 acc_touchpad_available (void)
 {
+  /* The setting is the GNOME schema. It may be installed on a machine that
+   * runs another desktop (KDE has its own touchpad panel), so the desktop
+   * decides, whichever path reaches the schema. */
+  if (!acc_desktop_is_gnome ())
+    return FALSE;
   if (acc_host_agent_ready ())
     {
       gchar *state = NULL, *err = NULL;
@@ -71,6 +76,8 @@ acc_touchpad_available (void)
 const gchar *
 acc_touchpad_backend (void)
 {
+  if (!acc_desktop_is_gnome ())
+    return "";
   if (acc_host_agent_ready ())
     {
       gchar *state = NULL, *err = NULL;
@@ -90,6 +97,8 @@ acc_touchpad_backend (void)
 gboolean
 acc_touchpad_get (void)
 {
+  if (!acc_desktop_is_gnome ())
+    return TRUE;
   if (acc_host_agent_ready ())
     {
       gchar *state = NULL, *err = NULL;
@@ -119,6 +128,8 @@ acc_touchpad_get (void)
 void
 acc_touchpad_set (gboolean enabled)
 {
+  if (!acc_desktop_is_gnome ())
+    return;
   if (acc_host_agent_ready ())
     {
       gchar *err = NULL;

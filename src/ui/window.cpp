@@ -1,33 +1,28 @@
-/* ui/window.c - main window frame: header, sidebar, stack, refresh loop glue
+/* ui/window.cpp - main window frame: header, sidebar, stack, refresh glue
+ *
+ * The product has exactly two primary sections:
+ *   Controls - every supported laptop setting
+ *   Scans    - read-only detection, integration and capability results
+ * Settings is a secondary page reached from the header menu, not a
+ * primary navigation section.
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "window.h"
-#include "home.h"
+#include "controls.h"
+#include "scans.h"
 #include "pages.h"
-#include "hubs.h"
-#include "sysmgr.h"
-#include "softcenter.h"
-#include "pcmanager.h"
-#include "systest.h"
-#include "quickactions.h"
 #include "theme.h"
 #include "mcui.h"
 #include "login.h"
-#include "../control/ctl.h"
 #include "../i18n/i18n.h"
-#include "../control/brightness.h"
-#include "../probe/battery.h"
-#include "../probe/dmi.h"
-#include "../probe/hwmon.h"
-#include "../probe/gpu.h"
-#include "../probe/display.h"
-#include "../probe/load.h"
-#include "../probe/probe.h"
 #include "../probe/devs.h"
-#include "../probe/sysinfo.h"
+#include "../probe/dmi.h"
+#include "../probe/probe.h"
 #include "../user/user.h"
 
 #include <adwaita.h>
+#include <string.h>
 
 /* set by the Makefile from VERSION */
 #ifndef ACC_VERSION
@@ -54,7 +49,6 @@ static AccUI *ui = NULL;
 static GtkWidget *g_root = NULL;
 static GtkWidget *g_toasts = NULL;
 static GtkWidget *g_stack = NULL;
-static GtkWidget *g_back = NULL;
 static GtkListBox *g_nav = NULL;
 static GtkApplication *g_app = NULL;
 static GtkCssProvider *g_theme = NULL;
@@ -62,17 +56,25 @@ static GtkCssProvider *g_theme = NULL;
 /* collapsible sidebar: closed = icon rail, open = icons + text */
 #define SIDE_OPEN_W   220
 #define SIDE_CLOSED_W  56
-#define SIDE_MARK_PX   36
 static GtkWidget *g_side = NULL;        /* the sidebar box              */
-static GtkWidget *g_brandmark = NULL;   /* the drawn app mark           */
 static GtkWidget *g_uchip = NULL;       /* bottom user row              */
 static GtkWidget *g_collapse_img = NULL;/* the toggle button's icon     */
 static GPtrArray *g_navlabels = NULL;   /* nav texts to hide            */
 static GPtrArray *g_navboxes = NULL;    /* nav rows to re-centre        */
-static GPtrArray *g_navgroups = NULL;   /* section headings to hide     */
 static gboolean   s_collapsed = FALSE;
 
-/* [ui] sidebar_collapsed — read/written in the same settings.conf the
+/* nested Controls navigation: the parent row expands/collapses the six
+ * category rows underneath it. The rows themselves never rebuild a page;
+ * they only switch the visible child of the Controls stack. */
+#define CTRL_GROUPS 6
+static GtkWidget *g_ctrl_parent = NULL;
+static GtkWidget *g_ctrl_arrow = NULL;
+static GtkWidget *g_ctrl_rows[CTRL_GROUPS];
+static gboolean   s_ctrl_open = TRUE;
+
+static void ctrl_apply_open (void);
+
+/* [ui] sidebar_collapsed - read/written in the same settings.conf the
  * theme and language prefs use; every other key is preserved */
 static gchar *
 ui_pref_path (void)
@@ -126,10 +128,6 @@ sidebar_apply (gboolean collapsed)
     for (guint i = 0; i < g_navboxes->len; i++)
       gtk_widget_set_halign ((GtkWidget *) g_ptr_array_index (g_navboxes, i),
                              collapsed ? GTK_ALIGN_CENTER : GTK_ALIGN_FILL);
-  if (g_navgroups)
-    for (guint i = 0; i < g_navgroups->len; i++)
-      gtk_widget_set_visible ((GtkWidget *) g_ptr_array_index (g_navgroups, i),
-                              !collapsed);
   if (g_uchip)
     gtk_widget_set_visible (g_uchip, !collapsed);
   if (g_collapse_img)
@@ -139,6 +137,7 @@ sidebar_apply (gboolean collapsed)
     gtk_widget_set_tooltip_text
       (gtk_widget_get_parent (g_collapse_img),
        acc_tr (collapsed ? ACC_T_SB_EXPAND : ACC_T_SB_COLLAPSE));
+  ctrl_apply_open ();
 }
 
 static void
@@ -155,9 +154,8 @@ about_cb (GtkButton *b, gpointer user)
 {
   (void) b;
   (void) user;
-  AdwAboutDialog *d =
-    ADW_ABOUT_DIALOG (adw_about_dialog_new ());
-  adw_about_dialog_set_application_name (d, "ASUSCraft");
+  AdwAboutDialog *d = ADW_ABOUT_DIALOG (adw_about_dialog_new ());
+  adw_about_dialog_set_application_name (d, "ASUS Control Center");
   adw_about_dialog_set_version (d, ACC_VERSION);
   adw_about_dialog_set_comments (d, acc_tr (ACC_T_DESC));
   adw_about_dialog_set_license_type (d, GTK_LICENSE_GPL_3_0);
@@ -193,52 +191,83 @@ theme_cb (GtkButton *b, gpointer user)
   acc_ui_theme_toggle ();
 }
 
-void
-acc_ui_nav_to (const gchar *page)
+/* Every old page id resolves to one of the two primary sections. The
+ * Controls page then selects the matching group. */
+static const gchar *
+resolve_page (const gchar *page)
 {
   if (!page)
-    return;
-
-  /* Old shortcuts ("battery", "gpu", "display", "performance", "system")
-   * resolve to a new top-level section and select the matching tab. */
-  const gchar *target = page;
-  const gchar *hub = acc_hubs_parent (page);
-  if (hub)
-    {
-      target = hub;
-      acc_hubs_select (page);
-    }
-
-  if (g_stack)
-    gtk_stack_set_visible_child_name (GTK_STACK (g_stack), target);
-  /* keep the sidebar selection in sync when a page is opened from a
-   * dashboard/feature button instead of the nav list */
-  if (g_nav)
-    {
-      for (int i = 0; ; i++)
-        {
-          GtkListBoxRow *row = gtk_list_box_get_row_at_index (g_nav, i);
-          if (!row)
-            break;
-          const gchar *p = (const gchar *) g_object_get_data (G_OBJECT (row), "page");
-          if (g_strcmp0 (p, target) == 0)
-            {
-              gtk_list_box_select_row (g_nav, row);
-              break;
-            }
-        }
-    }
-  /* the back arrow is only useful away from the dashboard */
-  if (g_back)
-    gtk_widget_set_visible (g_back, g_strcmp0 (target, "home") != 0);
+    return NULL;
+  if (g_strcmp0 (page, "controls") == 0
+      || g_strcmp0 (page, "home") == 0
+      || g_strcmp0 (page, "customization") == 0
+      || g_strcmp0 (page, "battery") == 0
+      || g_strcmp0 (page, "performance") == 0
+      || g_strcmp0 (page, "gpu") == 0
+      || g_strcmp0 (page, "display") == 0
+      || g_strcmp0 (page, "keyboard") == 0
+      || g_strcmp0 (page, "touchpad") == 0)
+    return "controls";
+  if (g_strcmp0 (page, "scans") == 0
+      || g_strcmp0 (page, "diagnosis") == 0
+      || g_strcmp0 (page, "hardware") == 0
+      || g_strcmp0 (page, "system") == 0
+      || g_strcmp0 (page, "systest") == 0
+      || g_strcmp0 (page, "support") == 0)
+    return "scans";
+  if (g_strcmp0 (page, "settings") == 0)
+    return "settings";
+  return NULL;
 }
 
 static void
-back_cb (GtkButton *b, gpointer user)
+nav_select (const gchar *page)
 {
-  (void) b;
-  (void) user;
-  acc_ui_nav_to ("home");
+  if (!g_nav)
+    return;
+  if (g_strcmp0 (page, "settings") == 0)
+    {
+      gtk_list_box_unselect_all (g_nav);
+      return;
+    }
+
+  /* When several sidebar rows belong to Controls, the one matching the
+   * group currently shown wins; the parent row is the fallback. */
+  const gchar *tab = g_strcmp0 (page, "controls") == 0
+    ? acc_controls_tab () : NULL;
+  GtkListBoxRow *fallback = NULL;
+  for (int i = 0; ; i++)
+    {
+      GtkListBoxRow *row = gtk_list_box_get_row_at_index (g_nav, i);
+      if (!row)
+        break;
+      const gchar *p = (const gchar *) g_object_get_data (G_OBJECT (row), "page");
+      if (g_strcmp0 (p, page) != 0)
+        continue;
+      const gchar *rt = (const gchar *) g_object_get_data (G_OBJECT (row), "tab");
+      if (tab && rt && g_strcmp0 (rt, tab) == 0)
+        {
+          gtk_list_box_select_row (g_nav, row);
+          return;
+        }
+      if (!rt && !fallback)
+        fallback = row;
+    }
+  if (fallback)
+    gtk_list_box_select_row (g_nav, fallback);
+}
+
+void
+acc_ui_nav_to (const gchar *page)
+{
+  const gchar *target = resolve_page (page);
+  if (!target)
+    return;
+  if (g_strcmp0 (target, "controls") == 0)
+    acc_controls_select (page);
+  if (g_stack)
+    gtk_stack_set_visible_child_name (GTK_STACK (g_stack), target);
+  nav_select (target);
 }
 
 /* Load the stylesheet matching the saved light/dark preference from the
@@ -261,8 +290,7 @@ acc_theme_load (void)
       gtk_css_provider_load_from_path (g_theme, css);
       /* USER priority, not APPLICATION: libadwaita installs its own
        * stylesheet above APPLICATION, so our MyASUS rules used to lose
-       * the cascade (grey buttons, default cards) even though the file
-       * parsed fine. */
+       * the cascade even though the file parsed fine. */
       gtk_style_context_add_provider_for_display
         (gdk_display_get_default (), GTK_STYLE_PROVIDER (g_theme),
          GTK_STYLE_PROVIDER_PRIORITY_USER);
@@ -306,16 +334,17 @@ lbl_x (const gchar *text, const gchar *cls, int xalign, gboolean wrap)
 }
 
 static GtkWidget *
-mk_nav_row (const gchar *icon, AccStr txt, const gchar *page)
+mk_nav_row (const gchar *icon, AccStr txt, const gchar *page,
+            const gchar *tab, gint indent, GtkWidget **out_arrow)
 {
   GtkWidget *row = gtk_list_box_row_new ();
   GtkWidget *h = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10);
   gtk_widget_set_margin_top (h, 4);
   gtk_widget_set_margin_bottom (h, 4);
-  gtk_widget_set_margin_start (h, 10);
+  gtk_widget_set_margin_start (h, indent);
   gtk_widget_set_margin_end (h, 10);
   GtkWidget *img = gtk_image_new_from_icon_name (icon);
-  gtk_image_set_pixel_size (GTK_IMAGE (img), 18);
+  gtk_image_set_pixel_size (GTK_IMAGE (img), tab ? 16 : 18);
   gtk_widget_set_valign (img, GTK_ALIGN_CENTER);
   GtkWidget *lab = gtk_label_new (acc_tr (txt));
   gtk_label_set_xalign (GTK_LABEL (lab), 0.0);
@@ -323,7 +352,18 @@ mk_nav_row (const gchar *icon, AccStr txt, const gchar *page)
   gtk_widget_set_valign (lab, GTK_ALIGN_CENTER);
   gtk_box_append (GTK_BOX (h), img);
   gtk_box_append (GTK_BOX (h), lab);
+  if (out_arrow)
+    {
+      GtkWidget *ar = gtk_image_new_from_icon_name ("pan-down-symbolic");
+      gtk_image_set_pixel_size (GTK_IMAGE (ar), 12);
+      gtk_widget_add_css_class (ar, "dim");
+      gtk_widget_set_valign (ar, GTK_ALIGN_CENTER);
+      gtk_box_append (GTK_BOX (h), ar);
+      *out_arrow = ar;
+    }
   gtk_list_box_row_set_child (GTK_LIST_BOX_ROW (row), h);
+  if (tab)
+    gtk_widget_add_css_class (row, "navchild");
   /* the icon stays as a tooltip label when the sidebar is collapsed */
   gtk_widget_set_tooltip_text (row, acc_tr (txt));
   if (g_navlabels)
@@ -332,28 +372,23 @@ mk_nav_row (const gchar *icon, AccStr txt, const gchar *page)
       g_ptr_array_add (g_navboxes, h);
     }
   g_object_set_data_full (G_OBJECT (row), "page", g_strdup (page), g_free);
+  if (tab)
+    g_object_set_data (G_OBJECT (row), "tab", (gpointer) tab);
   return row;
 }
 
-static GtkWidget *
-mk_nav_group (AccStr txt)
-/* non-selectable uppercase section label above a group of nav rows */
+/* The nested list is shown when Controls is open and the sidebar is not
+ * collapsed; the arrow mirrors the state. */
+static void
+ctrl_apply_open (void)
 {
-  GtkWidget *row = gtk_list_box_row_new ();
-  gtk_list_box_row_set_selectable (GTK_LIST_BOX_ROW (row), FALSE);
-  gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (row), FALSE);
-  gtk_widget_add_css_class (row, "navgrouprow");
-  GtkWidget *lab = gtk_label_new (acc_tr (txt));
-  gtk_label_set_xalign (GTK_LABEL (lab), 0.0);
-  gtk_widget_add_css_class (lab, "navgroup");
-  gtk_widget_set_margin_top (lab, 6);
-  gtk_widget_set_margin_bottom (lab, 1);
-  gtk_widget_set_margin_start (lab, 12);
-  gtk_widget_set_margin_end (lab, 12);
-  gtk_list_box_row_set_child (GTK_LIST_BOX_ROW (row), lab);
-  if (g_navgroups)
-    g_ptr_array_add (g_navgroups, row);
-  return row;
+  for (int i = 0; i < CTRL_GROUPS; i++)
+    if (g_ctrl_rows[i])
+      gtk_widget_set_visible (g_ctrl_rows[i], s_ctrl_open && !s_collapsed);
+  if (g_ctrl_arrow)
+    gtk_image_set_from_icon_name (GTK_IMAGE (g_ctrl_arrow),
+                                  s_ctrl_open ? "pan-down-symbolic"
+                                              : "go-next-symbolic");
 }
 
 static void
@@ -363,12 +398,32 @@ on_nav (GtkListBox *l2, GtkListBoxRow *row, gpointer stack)
   if (!row)
     return;
   const gchar *p = (const gchar *) g_object_get_data (G_OBJECT (row), "page");
-  if (p)
+  const gchar *tab = (const gchar *) g_object_get_data (G_OBJECT (row), "tab");
+  if (!p)
+    return;
+  if (tab)
+    acc_controls_select (tab);
+  gtk_stack_set_visible_child_name (GTK_STACK (stack), p);
+}
+
+/* A click on the Controls parent expands or collapses its categories.
+ * Clicking it while the sidebar is collapsed re-opens the sidebar first. */
+static void
+on_nav_activated (GtkListBox *l2, GtkListBoxRow *row, gpointer data)
+{
+  (void) l2;
+  (void) data;
+  if (!row || GTK_WIDGET (row) != g_ctrl_parent)
+    return;
+  if (s_collapsed)
     {
-      gtk_stack_set_visible_child_name (GTK_STACK (stack), p);
-      if (g_back)
-        gtk_widget_set_visible (g_back, g_strcmp0 (p, "home") != 0);
+      sidebar_apply (FALSE);
+      sidebar_save_pref (FALSE);
+      s_ctrl_open = TRUE;
     }
+  else
+    s_ctrl_open = !s_ctrl_open;
+  ctrl_apply_open ();
 }
 
 static void
@@ -412,8 +467,30 @@ acc_ui_apply_theme (void)
      acc_theme_is_dark () ? ADW_COLOR_SCHEME_FORCE_DARK
                           : ADW_COLOR_SCHEME_FORCE_LIGHT);
 
-  /* apply the stylesheet matching the saved light/dark preference */
   acc_theme_load ();
+}
+
+static GtkWidget *
+menu_item (const gchar *icon, const gchar *label, GCallback cb)
+{
+  GtkWidget *b = gtk_button_new ();
+  gtk_widget_add_css_class (b, "flat");
+  GtkWidget *h = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  GtkWidget *im = gtk_image_new_from_icon_name (icon);
+  gtk_widget_set_valign (im, GTK_ALIGN_CENTER);
+  gtk_box_append (GTK_BOX (h), im);
+  gtk_box_append (GTK_BOX (h), lbl_x (label, NULL, 0, FALSE));
+  gtk_button_set_child (GTK_BUTTON (b), h);
+  g_signal_connect (b, "clicked", cb, NULL);
+  return b;
+}
+
+static void
+settings_cb (GtkButton *b, gpointer user)
+{
+  (void) b;
+  (void) user;
+  acc_ui_nav_to ("settings");
 }
 
 void
@@ -427,20 +504,18 @@ acc_ui_boot (GtkApplication *app)
     {
       g_ptr_array_set_size (g_navlabels, 0);
       g_ptr_array_set_size (g_navboxes, 0);
-      g_ptr_array_set_size (g_navgroups, 0);
     }
   else
     {
       g_navlabels = g_ptr_array_new ();
       g_navboxes = g_ptr_array_new ();
-      g_navgroups = g_ptr_array_new ();
     }
 
   /* login page and main window share one skin */
   acc_ui_apply_theme ();
 
   g_root = GTK_WIDGET (adw_application_window_new (app));
-  gtk_window_set_title (GTK_WINDOW (g_root), "ASUSCraft");
+  gtk_window_set_title (GTK_WINDOW (g_root), "ASUS Control Center");
   gtk_window_set_default_size (GTK_WINDOW (g_root), 1180, 760);
 
   ui = g_new0 (AccUI, 1);
@@ -448,7 +523,6 @@ acc_ui_boot (GtkApplication *app)
   /* toast overlay wraps everything */
   g_toasts = adw_toast_overlay_new ();
 
-  /* toolbar with ASUSCraft at the top-left, laptop model centered, actions right */
   GtkWidget *tv = adw_toolbar_view_new ();
   GtkWidget *bar = gtk_header_bar_new ();
 
@@ -456,14 +530,13 @@ acc_ui_boot (GtkApplication *app)
   GtkWidget *brand = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
   gtk_widget_set_valign (brand, GTK_ALIGN_CENTER);
   {
-    GtkWidget *mark = mc_brand_mark_new (SIDE_MARK_PX);
-    g_brandmark = mark;
+    GtkWidget *mark = mc_brand_mark_new (36);
     gtk_box_append (GTK_BOX (brand), mark);
   }
   {
     GtkWidget *col = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_set_valign (col, GTK_ALIGN_CENTER);
-    GtkWidget *name = gtk_label_new ("ASUSCraft");
+    GtkWidget *name = gtk_label_new ("ASUS Control Center");
     gtk_widget_add_css_class (name, "appbrand");
     gtk_label_set_xalign (GTK_LABEL (name), 0.0);
     GtkWidget *tag = gtk_label_new ("Intelligent ASUS Laptop Management");
@@ -474,19 +547,6 @@ acc_ui_boot (GtkApplication *app)
     gtk_box_append (GTK_BOX (brand), col);
   }
   gtk_header_bar_pack_start (GTK_HEADER_BAR (bar), brand);
-
-  /* back arrow — always returns to the dashboard; hidden while on it */
-  g_back = gtk_button_new ();
-  {
-    GtkWidget *bi = gtk_image_new_from_icon_name ("go-previous-symbolic");
-    gtk_widget_set_valign (bi, GTK_ALIGN_CENTER);
-    gtk_button_set_child (GTK_BUTTON (g_back), bi);
-  }
-  gtk_widget_add_css_class (g_back, "flat");
-  gtk_widget_set_tooltip_text (g_back, acc_tr (ACC_T_BACK));
-  g_signal_connect (g_back, "clicked", G_CALLBACK (back_cb), NULL);
-  gtk_header_bar_pack_start (GTK_HEADER_BAR (bar), g_back);
-  gtk_widget_set_visible (g_back, FALSE);
 
   /* open/close the sidebar: closed keeps the icons, open adds the text */
   GtkWidget *cbtn = gtk_button_new ();
@@ -522,8 +582,7 @@ acc_ui_boot (GtkApplication *app)
 
   GtkWidget *rbtn = gtk_button_new ();
   {
-    GtkWidget *ri = gtk_image_new_from_icon_name
-      ("view-refresh-symbolic");
+    GtkWidget *ri = gtk_image_new_from_icon_name ("view-refresh-symbolic");
     gtk_widget_set_valign (ri, GTK_ALIGN_CENTER);
     gtk_button_set_child (GTK_BUTTON (rbtn), ri);
   }
@@ -560,34 +619,21 @@ acc_ui_boot (GtkApplication *app)
     gtk_widget_set_margin_bottom (pbox, 6);
     gtk_widget_set_margin_start (pbox, 6);
     gtk_widget_set_margin_end (pbox, 6);
-    GtkWidget *ab = gtk_button_new ();
-    gtk_widget_add_css_class (ab, "flat");
-    GtkWidget *ah = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-    {
-      GtkWidget *hi = gtk_image_new_from_icon_name ("help-about-symbolic");
-      gtk_widget_set_valign (hi, GTK_ALIGN_CENTER);
-      gtk_box_append (GTK_BOX (ah), hi);
-    }
-    gtk_box_append (GTK_BOX (ah), lbl_x (acc_tr (ACC_T_ABOUT), NULL, 0,
-                                         FALSE));
-    gtk_button_set_child (GTK_BUTTON (ab), ah);
-    g_signal_connect (ab, "clicked", G_CALLBACK (about_cb), NULL);
-    gtk_box_append (GTK_BOX (pbox), ab);
+
+    /* Settings is secondary: it lives in this menu, not in the sidebar. */
+    gtk_box_append (GTK_BOX (pbox),
+                    menu_item ("emblem-system-symbolic",
+                               acc_tr (ACC_T_NAV_SET),
+                               G_CALLBACK (settings_cb)));
+    gtk_box_append (GTK_BOX (pbox),
+                    menu_item ("help-about-symbolic", acc_tr (ACC_T_ABOUT),
+                               G_CALLBACK (about_cb)));
 
     /* sign out: returns to the login page and stops auto sign-in */
-    GtkWidget *sb = gtk_button_new ();
-    gtk_widget_add_css_class (sb, "flat");
-    GtkWidget *sh = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-    {
-      GtkWidget *si = gtk_image_new_from_icon_name ("system-log-out-symbolic");
-      gtk_widget_set_valign (si, GTK_ALIGN_CENTER);
-      gtk_box_append (GTK_BOX (sh), si);
-    }
-    gtk_box_append (GTK_BOX (sh),
-                    lbl_x (acc_tr (ACC_T_LOGOUT), NULL, 0, FALSE));
-    gtk_button_set_child (GTK_BUTTON (sb), sh);
+    GtkWidget *sb = menu_item ("system-log-out-symbolic",
+                               acc_tr (ACC_T_LOGOUT),
+                               G_CALLBACK (signout_cb));
     gtk_widget_set_tooltip_text (sb, acc_tr (ACC_T_LOGOUT_SUB));
-    g_signal_connect (sb, "clicked", G_CALLBACK (signout_cb), NULL);
     gtk_box_append (GTK_BOX (pbox), sb);
 
     gtk_popover_set_child (GTK_POPOVER (pop), pbox);
@@ -613,34 +659,31 @@ acc_ui_boot (GtkApplication *app)
   g_nav = nav;
   gtk_widget_add_css_class (GTK_WIDGET (nav), "acnav");
   gtk_list_box_set_selection_mode (nav, GTK_SELECTION_SINGLE);
-  /* stable page identifiers (used by nav rows and the dashboard ">" buttons) */
-  struct { const gchar *icon; AccStr txt; const gchar *page; } navs[] = {
-    { "view-grid-symbolic",               ACC_T_NAV_HOME,     "home"          },  /* 0 */
-    { "emblem-system-symbolic",           ACC_T_NAV_CUSTOM,   "customization" },  /* 1 */
-    { "computer-symbolic",                ACC_T_NAV_HW,       "hardware"      },  /* 2 */
-    { "applications-utilities-symbolic",  ACC_T_NAV_DIAG,     "diagnosis"     },  /* 3 */
-    { "computer-fail-symbolic",           ACC_T_NAV_SYSTEST,  "systest"       },  /* 4 */
-    { "view-refresh-symbolic",            ACC_T_QUICK_ACTIONS, "quickactions"  },  /* 5 */
-    { "applications-system-symbolic",     ACC_T_SYSMGR,       "sysmgr"        },  /* 6 */
-    { "application-x-executable-symbolic", ACC_T_PC_SW_MANAGER, "softcenter"   },  /* 7 */
-    { "computer-symbolic",                ACC_T_PC_MANAGER,   "pcmanager"     },  /* 8 PCMgmt */
-    { "software-update-available-symbolic", ACC_T_NAV_UPD,    "support"       },  /* 9 */
-    { "emblem-system-symbolic",           ACC_T_NAV_SET,      "settings"      },  /* 10 */
-  };
-  /* Hardware group: rows 0..4 */
-  gtk_list_box_append (nav, mk_nav_group (ACC_T_SEC_HW));
-  for (guint i = 0; i <= 4; i++)
-    gtk_list_box_append (nav, mk_nav_row (navs[i].icon, navs[i].txt,
-                                          navs[i].page));
-  /* Software group: rows 5..9 */
-  gtk_list_box_append (nav, mk_nav_group (ACC_T_SEC_SW));
-  for (guint i = 5; i <= 9; i++)
-    gtk_list_box_append (nav, mk_nav_row (navs[i].icon, navs[i].txt,
-                                          navs[i].page));
-  /* Settings group: row 10 */
-  gtk_list_box_append (nav, mk_nav_group (ACC_T_SEC_PREF));
-  gtk_list_box_append (nav, mk_nav_row (navs[10].icon, navs[10].txt,
-                                        navs[10].page));
+  /* Exactly two primary sections. Controls carries its six groups as a
+   * nested list underneath it; the rows only switch the Controls stack,
+   * so no page is ever rebuilt by navigating. */
+  g_ctrl_parent = mk_nav_row ("emblem-system-symbolic", ACC_T_NAV_CONTROLS,
+                              "controls", NULL, 10, &g_ctrl_arrow);
+  gtk_list_box_append (nav, g_ctrl_parent);
+  {
+    struct { const gchar *icon; AccStr txt; const gchar *tab; } groups[] = {
+      { "battery-symbolic",            ACC_T_TAB_BAT,  "battery"     },
+      { "applications-system-symbolic", ACC_T_TAB_PERF, "performance" },
+      { "video-display-symbolic",      ACC_T_TAB_GPU,  "gpu"         },
+      { "display-brightness-symbolic", ACC_T_TAB_DISP, "display"     },
+      { "input-keyboard-symbolic",     ACC_T_KBD,      "keyboard"    },
+      { "input-touchpad-symbolic",     ACC_T_TOUCHPAD, "touchpad"    },
+    };
+    for (guint i = 0; i < G_N_ELEMENTS (groups); i++)
+      {
+        g_ctrl_rows[i] = mk_nav_row (groups[i].icon, groups[i].txt,
+                                     "controls", groups[i].tab, 34, NULL);
+        gtk_list_box_append (nav, g_ctrl_rows[i]);
+      }
+  }
+  gtk_list_box_append (nav, mk_nav_row ("applications-utilities-symbolic",
+                                        ACC_T_NAV_SCANS, "scans",
+                                        NULL, 10, NULL));
 
   GtkWidget *stack = gtk_stack_new ();
   g_stack = stack;
@@ -650,24 +693,17 @@ acc_ui_boot (GtkApplication *app)
   /* pages sit on a raised panel with a rounded corner (MyASUS 4 frame) */
   gtk_widget_add_css_class (stack, "pagepanel");
   gtk_widget_set_overflow (stack, GTK_OVERFLOW_HIDDEN);
-  gtk_stack_add_named (GTK_STACK (stack), acc_home_build (ui), "home");
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_customization (ui),
-                       "customization");
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_hardware (ui), "hardware");
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_diagnosis (ui), "diagnosis");
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_updates (ui), "support");
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_sysmgr (ui), "sysmgr");
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_softcenter (ui), "softcenter");
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_pcmanager (ui), "pcmanager");
-  gtk_stack_add_named (GTK_STACK (stack), acc_systest_page (ui), "systest");
+  gtk_stack_add_named (GTK_STACK (stack), acc_controls_page (ui), "controls");
+  gtk_stack_add_named (GTK_STACK (stack), acc_scans_page (ui), "scans");
+  /* secondary page, reachable from the header menu only */
   gtk_stack_add_named (GTK_STACK (stack), acc_page_settings (ui), "settings");
 
   /* restore the collapsed/expanded state from the last session */
   sidebar_load_pref ();
 
   g_signal_connect (nav, "row-selected", G_CALLBACK (on_nav), stack);
-  /* first *selectable* row is now index 1 (index 0 is the "Device settings" label) */
-  GtkListBoxRow *first = gtk_list_box_get_row_at_index (nav, 1);
+  g_signal_connect (nav, "row-activated", G_CALLBACK (on_nav_activated), NULL);
+  GtkListBoxRow *first = gtk_list_box_get_row_at_index (nav, 0);
   if (first)
     gtk_list_box_select_row (nav, first);
 
@@ -677,7 +713,7 @@ acc_ui_boot (GtkApplication *app)
   gtk_widget_set_vexpand (navscroll, TRUE);
   gtk_box_append (GTK_BOX (side), navscroll);
 
-  /* user chip (display-only; power menu arrives later) */
+  /* user chip (display-only) */
   GtkWidget *uchip = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
   g_uchip = uchip;
   gtk_widget_add_css_class (uchip, "userchip");
@@ -703,23 +739,7 @@ acc_ui_boot (GtkApplication *app)
   gtk_box_append (GTK_BOX (body), sep);
   gtk_box_append (GTK_BOX (body), stack);
 
-  /* footer bar — "ASUS · IN SEARCH OF INCREDIBLE" */
-  GtkWidget *footbar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-  gtk_widget_add_css_class (footbar, "footbar");
-  {
-    GtkWidget *aw = lbl_x ("ASUSCraft", "asusword", 0, FALSE);
-    GtkWidget *sl = lbl_x ("INTELLIGENT ASUS LAPTOP MANAGEMENT", "slogan", 0, FALSE);
-    GtkWidget *fill = lbl_x (NULL, NULL, 0, FALSE);
-    gtk_widget_set_hexpand (fill, TRUE);
-    GtkWidget *lf = lbl_x (acc_tr (ACC_T_FOOT), "leaf", 1, FALSE);
-    gtk_box_append (GTK_BOX (footbar), aw);
-    gtk_box_append (GTK_BOX (footbar), sl);
-    gtk_box_append (GTK_BOX (footbar), fill);
-    gtk_box_append (GTK_BOX (footbar), lf);
-  }
-
   gtk_box_append (GTK_BOX (root_box), tv);
-  gtk_box_append (GTK_BOX (root_box), footbar);
   adw_toolbar_view_set_content (ADW_TOOLBAR_VIEW (tv), body);
   adw_toast_overlay_set_child (ADW_TOAST_OVERLAY (g_toasts), root_box);
   /* AdwApplicationWindow requires its own content setter:
@@ -734,9 +754,6 @@ acc_ui_boot (GtkApplication *app)
 
   /* every widget exists now: apply the saved sidebar state once */
   sidebar_apply (s_collapsed);
-  if (g_getenv ("ACC_DEBUG"))
-    g_printerr ("sidebar: collapsed=%d width=%d\n",
-                s_collapsed, s_collapsed ? SIDE_CLOSED_W : SIDE_OPEN_W);
 
   acc_ui_refresh ();
 }
@@ -751,15 +768,15 @@ void
 acc_ui_destroy (void)
 {
   acc_page_teardown ();
-  acc_hubs_teardown ();
-  acc_sysmgr_teardown ();
-  acc_softcenter_teardown ();
-  acc_pcmanager_teardown ();
-  acc_systest_teardown ();
+  acc_controls_teardown ();
+  acc_scans_teardown ();
   g_side = NULL;
-  g_brandmark = NULL;
   g_uchip = NULL;
   g_collapse_img = NULL;
+  g_ctrl_parent = NULL;
+  g_ctrl_arrow = NULL;
+  for (int i = 0; i < CTRL_GROUPS; i++)
+    g_ctrl_rows[i] = NULL;
   g_stack = NULL;
   if (g_root)
     gtk_window_destroy (GTK_WINDOW (g_root));
@@ -774,225 +791,7 @@ acc_ui_refresh (void)
 {
   if (!ui || !g_root)
     return;
-
-  if (g_getenv ("ACC_DEBUG"))
-    {
-      static gboolean shown = FALSE;
-      /* the first refresh runs before the first layout pass, so wait for a
-       * real allocation instead of reporting 0x0 */
-      if (!shown && g_brandmark && gtk_widget_get_width (g_brandmark) > 0)
-        {
-          shown = TRUE;
-          g_printerr ("brand mark: request=%d allocated=%dx%d\n",
-                      SIDE_MARK_PX,
-                      gtk_widget_get_width (g_brandmark),
-                      gtk_widget_get_height (g_brandmark));
-        }
-    }
-  gchar buf[96];
   ui->syncing = TRUE;
-
-  LoadInfo ld;
-  acc_load_read (&ld);
-
-  BatInfo b;
-  battery_read (&b);
-  acc_ring_set_value (ui->ring_bat, b.capacity > 0 ? b.capacity / 100.0
-                                                   : 0.0);
-  g_snprintf (buf, sizeof buf, "%d%%", b.capacity >= 0 ? b.capacity : 0);
-  acc_ring_set_big (ui->ring_bat, buf);
-  if (ui->bat_small)
-    gtk_label_set_text (GTK_LABEL (ui->bat_small), acc_status_tr (b.status));
-  if (ui->hero_bat)
-    gtk_label_set_text (GTK_LABEL (ui->hero_bat),
-                        b.capacity >= 0
-                        ? (g_snprintf (buf, sizeof buf, "%s %d%% · %s",
-                                       acc_tr (ACC_T_CARD_BATTERY),
-                                       b.capacity, acc_status_tr (b.status)),
-                           buf)
-                        : "—");
-
-  g_snprintf (buf, sizeof buf, "%.1f Wh", b.wh_now);
-  gtk_label_set_text (GTK_LABEL (ui->bat_wh_now), b.wh_now > 0 ? buf : "—");
-  g_snprintf (buf, sizeof buf, "%.0f Wh", b.wh_design);
-  gtk_label_set_text (GTK_LABEL (ui->bat_wh_full), b.wh_design > 0 ? buf : "—");
-  g_snprintf (buf, sizeof buf, "%d", b.cycle_count);
-  gtk_label_set_text (GTK_LABEL (ui->bat_cycles), b.cycle_count >= 0 ? buf : "—");
-  g_snprintf (buf, sizeof buf, "%d%%", b.threshold);
-  gtk_label_set_text (GTK_LABEL (ui->bat_limit_val), b.threshold ? buf : "—");
-  if (b.threshold)
-    gtk_range_set_value (GTK_RANGE (ui->bat_limit_scale), b.threshold);
-  /* recommended-limit toggle: on = an 80/60 health limit is active */
-  gtk_switch_set_active (GTK_SWITCH (ui->bat_switch),
-                         b.threshold > 0 && b.threshold < 100);
-
-  HwInfo h;
-  hwmon_read (&h);
-  if (h.t_cpu > 0)
-    acc_spark_push (ui->spark, h.t_cpu);   /* never record 0° spikes */
-  gdouble tv = h.t_cpu > 0 ? h.t_cpu / 100.0 : 0.0;
-  acc_ring_set_value (ui->ring_fan, tv);
-  g_snprintf (buf, sizeof buf, "%.0f°C", h.t_cpu > 0 ? h.t_cpu : 0);
-  acc_ring_set_big (ui->ring_fan, h.t_cpu > 0 ? buf : "—");
-  if (ui->fan_small)
-    gtk_label_set_text (GTK_LABEL (ui->fan_small), acc_tr (ACC_T_SYS_TEMP));
-  g_snprintf (buf, sizeof buf, "%d RPM", h.fan_cpu);
-  gtk_label_set_text (GTK_LABEL (ui->fan_cpu), h.fan_cpu >= 0 ? buf : "—");
-  g_snprintf (buf, sizeof buf, "%d RPM", h.fan_gpu);
-  gtk_label_set_text (GTK_LABEL (ui->fan_gpu), h.fan_gpu >= 0 ? buf : "—");
-
-  /* MyASUS-style stat tiles (honest: "—" when a metric is unreadable) */
-  if (ui->tile_bat)
-    {
-      if (b.capacity >= 0)
-        {
-          g_snprintf (buf, sizeof buf, "%d%%", b.capacity);
-          gtk_label_set_text (GTK_LABEL (ui->tile_bat), buf);
-        }
-      else
-        gtk_label_set_text (GTK_LABEL (ui->tile_bat), "—");
-    }
-  if (ui->lap_bat)   /* same real value, drawn on the laptop mock */
-    {
-      if (b.capacity >= 0)
-        {
-          g_snprintf (buf, sizeof buf, "%d%%", b.capacity);
-          gtk_label_set_text (GTK_LABEL (ui->lap_bat), buf);
-        }
-      else
-        gtk_label_set_text (GTK_LABEL (ui->lap_bat), "—");
-    }
-  if (ui->tile_cpu)
-    {
-      if (ld.cpu_pct >= 0)
-        {
-          g_snprintf (buf, sizeof buf, "%.0f%%", ld.cpu_pct);
-          gtk_label_set_text (GTK_LABEL (ui->tile_cpu), buf);
-        }
-      else
-        gtk_label_set_text (GTK_LABEL (ui->tile_cpu), "—");
-    }
-  if (ui->tile_cputemp)
-    {
-      if (h.t_cpu > 0)
-        {
-          g_snprintf (buf, sizeof buf, "%.0f°C", h.t_cpu);
-          gtk_label_set_text (GTK_LABEL (ui->tile_cputemp), buf);
-        }
-      else
-        gtk_label_set_text (GTK_LABEL (ui->tile_cputemp), "—");
-    }
-  if (ui->tile_mem)
-    {
-      if (ld.mem_pct >= 0)
-        {
-          g_snprintf (buf, sizeof buf, "%.0f%%", ld.mem_pct);
-          gtk_label_set_text (GTK_LABEL (ui->tile_mem), buf);
-        }
-      else
-        gtk_label_set_text (GTK_LABEL (ui->tile_mem), "—");
-    }
-  if (ui->tile_disk)
-    {
-      if (ld.disk_pct >= 90.0)
-        gtk_widget_add_css_class (ui->tile_disk, "tilehot");
-      else
-        gtk_widget_remove_css_class (ui->tile_disk, "tilehot");
-      if (ld.disk_pct >= 0)
-        {
-          g_snprintf (buf, sizeof buf, "%.0f%%", ld.disk_pct);
-          gtk_label_set_text (GTK_LABEL (ui->tile_disk), buf);
-        }
-      else
-        gtk_label_set_text (GTK_LABEL (ui->tile_disk), "—");
-    }
-  if (ui->tile_disksub)
-    {
-      if (ld.disk_pct >= 0)
-        {
-          g_snprintf (buf, sizeof buf, "%.0f / %.0f GB",
-                      ld.disk_used_gb, ld.disk_total_gb);
-          gtk_label_set_text (GTK_LABEL (ui->tile_disksub), buf);
-        }
-      else
-        gtk_label_set_text (GTK_LABEL (ui->tile_disksub), "—");
-    }
-
-  GpuInfo g;
-  gpu_read (&g);
-  gtk_label_set_text (GTK_LABEL (ui->gpu_name), g.ok ? g.short_name : "—");
-  gtk_label_set_text (GTK_LABEL (ui->gpu_vram), g.ok
-                      ? (g_snprintf (buf, sizeof buf, "%.0f GB VRAM",
-                                     g.mem_total_gb), buf)
-                      : "—");
-  {
-    gchar *muxf = acc_dev_wmi_file ("gpu_mux_mode");
-    int mux = muxf ? acc_read_int (muxf, -1) : -1;
-    g_free (muxf);
-    gboolean nv = acc_ctl_nvidia_loaded ();
-    gtk_widget_remove_css_class (ui->gpu_pill, "on");
-    gtk_widget_remove_css_class (ui->gpu_pill, "pill");
-    gtk_widget_remove_css_class (ui->gpu_pill, "soon");
-    if (!nv)
-      {
-        gtk_label_set_text (GTK_LABEL (ui->gpu_pill), acc_tr (ACC_T_PILL_I));
-        gtk_widget_add_css_class (ui->gpu_pill, "pill");
-      }
-    else if (mux == 0)
-      {
-        gtk_label_set_text (GTK_LABEL (ui->gpu_pill), acc_tr (ACC_T_PILL_U));
-        gtk_widget_add_css_class (ui->gpu_pill, "pill");
-      }
-    else
-      {
-        gtk_label_set_text (GTK_LABEL (ui->gpu_pill), acc_tr (ACC_T_PILL_L));
-        gtk_widget_add_css_class (ui->gpu_pill, "pill on");
-      }
-  }
-  gtk_label_set_text (GTK_LABEL (ui->gpu_temp), g.temp_c > 0
-                      ? (g_snprintf (buf, sizeof buf, "%.0f°C", g.temp_c), buf)
-                      : "—");
-  gtk_label_set_text (GTK_LABEL (ui->gpu_util), g.util_pct >= 0
-                      ? (g_snprintf (buf, sizeof buf, "%d%%", g.util_pct), buf)
-                      : "—");
-  gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (ui->gpu_bar),
-                                 g.util_pct >= 0 ? g.util_pct / 100.0 : 0.0);
-
-  DispInfo d;
-  display_read (&d);
-  gtk_label_set_text (GTK_LABEL (ui->oled_mode), d.ok
-                      ? (g_snprintf (buf, sizeof buf, "%.0f Hz",
-                                     d.refresh_hz), buf)
-                      : "—");
-
-  gdouble sbp = acc_brightness_get ();
-  if (sbp >= 0)
-    {
-      /* don't yank the slider while the user is dragging (3 s window) */
-      gint64 idle = g_get_monotonic_time () / 1000 - ui->oled_touch;
-      if (idle >= 3000)
-        gtk_range_set_value (GTK_RANGE (ui->oled_scale), sbp);
-      g_snprintf (buf, sizeof buf, "%.0f%%", sbp);
-      gtk_label_set_text (GTK_LABEL (ui->oled_pct), buf);
-    }
-
-  acc_page_refresh (ui);
-  acc_hubs_refresh ();
-
-  /* system page strings (static, cheap) */
-  gchar *s = sysinfo_os ();
-  gtk_label_set_text (GTK_LABEL (ui->sys_os), s);
-  g_free (s);
-  s = g_strdup_printf ("%.0f GB", sysinfo_ram_gb ());
-  gtk_label_set_text (GTK_LABEL (ui->sys_ram), s);
-  g_free (s);
-  s = sysinfo_nvme_model ();
-  gtk_label_set_text (GTK_LABEL (ui->sys_ssd), s);
-  g_free (s);
-  gtk_label_set_text (GTK_LABEL (ui->sys_temp),
-                      h.t_cpu > 0 ? (g_snprintf (buf, sizeof buf,
-                                                 "%.0f°C", h.t_cpu), buf)
-                                  : "—");
-
+  acc_page_refresh (NULL);
   ui->syncing = FALSE;
 }

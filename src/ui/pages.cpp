@@ -6,6 +6,7 @@
  * states are re-read every refresh and after every user action.
  */
 #include "pages.h"
+#include "ring.h"
 #include "theme.h"
 #include "mcui.h"
 #include "specs.h"
@@ -22,15 +23,11 @@
 #include "../control/hostcmd.h"
 #include "../control/agent.h"
 #include "../probe/probe.h"
-#include "../probe/desktop.h"
 #include "../probe/devs.h"
 #include "../probe/battery.h"
-#include "../probe/dmi.h"
 #include "../probe/hwmon.h"
 #include "../probe/gpu.h"
 #include "../probe/display.h"
-#include "../probe/sysinfo.h"
-#include "../probe/load.h"
 #include <adwaita.h>
 #include <string.h>
 
@@ -43,6 +40,7 @@ static GtkWidget *f_bat_status, *f_bat_whnow, *f_bat_whf, *f_bat_cyc;
 static GtkWidget *f_bat_health;
 static GtkWidget *f_lim_full, *f_lim_bal, *f_lim_life;
 static GtkWidget *f_bat_limit, *f_bat_pol;
+static GtkWidget *f_pol_std, *f_pol_bal, *f_pol_max;
 /* gpu page */
 static GtkWidget *f_gpu_name, *f_gpu_bar, *f_gpu_util, *f_gpu_temp;
 static GtkWidget *f_gpu_drv, *f_gpu_now, *f_gpu_vram, *f_gpu_power, *f_gpu_out;
@@ -82,11 +80,6 @@ static GtkWidget *f_cpu_spin, *f_cpu_act;
 /* defined with the perf page below, used by the GPU page's CPU selector */
 static void prof_caps_update (void);
 static void perf_cb (GtkCheckButton *b, gpointer idx);
-/* system page */
-static GtkWidget *f_sys_os, *f_sys_cpu, *f_sys_ram, *f_sys_ssd,
-                 *f_sys_bios, *f_sys_kernel;
-/* system page — connectivity card (read-only live values) */
-static GtkWidget *f_conn_wifi, *f_conn_wifi_sub, *f_conn_bt;
 /* settings page */
 static GtkWidget *f_helper;
 static GtkWidget *f_agent;
@@ -120,103 +113,6 @@ w_feat (const gchar *icon, const gchar *title, const gchar *desc,
   return mc_feature (icon, title, desc, out_ctl);
 }
 
-
-/* --- read-only connectivity probes (kernel + iw, no root) ------------- */
-static gchar *
-wifi_iface (void)
-{
-  GDir *d = g_dir_open ("/sys/class/net", 0, NULL);
-  if (!d)
-    return NULL;
-  gchar *found = NULL;
-  const gchar *n;
-  while (!found && (n = g_dir_read_name (d)))
-    {
-      gchar *p = g_build_filename ("/sys/class/net", n, "wireless", NULL);
-      if (g_file_test (p, G_FILE_TEST_IS_DIR))
-        found = g_strdup (n);
-      g_free (p);
-    }
-  g_dir_close (d);
-  return found;
-}
-
-static gchar *
-wifi_ssid (const gchar *iface)
-{
-  if (!iface)
-    return NULL;
-  /* the SSID comes from the host (iw is not in the Flatpak runtime) */
-  gchar *out = NULL, *err = NULL;
-  gint code = -1;
-  AccHostHow how = ACC_HOST_UNAVAILABLE;
-  if (!acc_host_run (ACC_CMD_WIFI_SSID, iface, &out, &code, &how, &err))
-    {
-      g_free (out);
-      g_free (err);
-      return NULL;
-    }
-  g_free (err);
-  if (out)
-    {
-      gchar *s = strstr (out, "SSID: ");
-      if (s)
-        {
-          s += 6;
-          gchar *e = strchr (s, '\n');
-          if (e)
-            *e = '\0';
-          gchar *r = g_strdup (s);
-          g_free (out);
-          return r;
-        }
-      g_free (out);
-    }
-  return NULL;
-}
-
-static gchar *
-bt_radio (void)
-/* "On"/"Off" from rfkill; NULL when the machine has no Bluetooth radio */
-{
-  GDir *d = g_dir_open ("/sys/class/rfkill", 0, NULL);
-  if (!d)
-    return NULL;
-  gchar *res = NULL;
-  const gchar *n;
-  while ((n = g_dir_read_name (d)))
-    {
-      gchar *tp = g_build_filename ("/sys/class/rfkill", n, "type", NULL);
-      gchar *type = NULL;
-      if (g_file_get_contents (tp, &type, NULL, NULL))
-        {
-          g_strstrip (type);
-          if (g_strcmp0 (type, "bluetooth") == 0)
-            {
-              gchar *sp = g_build_filename ("/sys/class/rfkill", n,
-                                            "soft", NULL);
-              gchar *hp = g_build_filename ("/sys/class/rfkill", n,
-                                            "hard", NULL);
-              gchar *sv = NULL, *hv = NULL;
-              gboolean on = g_file_get_contents (sp, &sv, NULL, NULL)
-                            && g_strcmp0 (g_strstrip (sv), "0") == 0;
-              if (on && g_file_get_contents (hp, &hv, NULL, NULL))
-                on = g_strcmp0 (g_strstrip (hv), "0") == 0;
-              g_free (sv);
-              g_free (hv);
-              g_free (sp);
-              g_free (hp);
-              res = g_strdup (on ? "on" : "off");
-            }
-          g_free (type);
-        }
-      g_free (tp);
-      if (res)
-        break;
-    }
-  g_dir_close (d);
-  return res;
-}
 
 /* MyASUS pages open with an uppercase group label above the cards */
 static GtkWidget *
@@ -323,6 +219,16 @@ limit_cb (GtkCheckButton *b, gpointer pct){
   acc_page_refresh (NULL);
 }
 
+/* charging policy: the same verified helper path as the charge limit */
+static void
+policy_cb (GtkCheckButton *b, gpointer mode)
+{
+  if (s_sync || !gtk_check_button_get_active (b))
+    return;
+  w_done (acc_ctl_set_charge_mode ((int) (gintptr) mode));
+  acc_page_refresh (NULL);
+}
+
 GtkWidget *
 acc_page_bat (AccUI *u)
 {
@@ -406,6 +312,36 @@ acc_page_bat (AccUI *u)
     gtk_box_append (GTK_BOX (ctl), limrow);
     gtk_box_append (GTK_BOX (ctl), w_row (acc_tr (ACC_T_LIMIT_CUR), &f_bat_limit));
     gtk_box_append (GTK_BOX (ctl), w_row (acc_tr (ACC_T_CHG_POL), &f_bat_pol));
+
+    /* charging policy: a real control where the firmware exposes it */
+    GtkWidget *prow = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_box_set_homogeneous (GTK_BOX (prow), TRUE);
+    f_pol_std = gtk_check_button_new_with_label (acc_tr (ACC_T_POL_STD));
+    f_pol_bal = gtk_check_button_new_with_label (acc_tr (ACC_T_POL_BAL));
+    f_pol_max = gtk_check_button_new_with_label (acc_tr (ACC_T_POL_MAX));
+    gtk_check_button_set_group (GTK_CHECK_BUTTON (f_pol_bal),
+                                GTK_CHECK_BUTTON (f_pol_std));
+    gtk_check_button_set_group (GTK_CHECK_BUTTON (f_pol_max),
+                                GTK_CHECK_BUTTON (f_pol_std));
+    g_signal_connect (f_pol_std, "toggled", G_CALLBACK (policy_cb),
+                      GINT_TO_POINTER (0));
+    g_signal_connect (f_pol_bal, "toggled", G_CALLBACK (policy_cb),
+                      GINT_TO_POINTER (1));
+    g_signal_connect (f_pol_max, "toggled", G_CALLBACK (policy_cb),
+                      GINT_TO_POINTER (2));
+    GtkWidget *pbtn[] = { f_pol_std, f_pol_bal, f_pol_max };
+    for (guint i = 0; i < G_N_ELEMENTS (pbtn); i++)
+      {
+        gtk_widget_add_css_class (pbtn[i], "optcard");
+        gtk_widget_set_valign (pbtn[i], GTK_ALIGN_CENTER);
+        gtk_box_append (GTK_BOX (prow), pbtn[i]);
+      }
+    gchar *polf = acc_dev_wmi_file ("charge_mode");
+    if (!polf)
+      for (guint i = 0; i < G_N_ELEMENTS (pbtn); i++)
+        gtk_widget_set_sensitive (pbtn[i], FALSE);
+    g_free (polf);
+    gtk_box_append (GTK_BOX (ctl), prow);
     gtk_box_append (GTK_BOX (care), ctl);
   }
   gtk_box_append (GTK_BOX (li), care);
@@ -1356,6 +1292,18 @@ acc_page_perf (AccUI *u)
   gtk_box_append (GTK_BOX (sel), selctl);
   gtk_box_append (GTK_BOX (li), sel);
 
+  gtk_box_append (GTK_BOX (c), li);
+  return w_page_titled (c, ACC_T_NAV_FANS);
+}
+
+/* ------------------------------------------------ keyboard page ------- */
+GtkWidget *
+acc_page_kbd (AccUI *u)
+{
+  (void) u;
+  GtkWidget *c = w_picard (acc_tr (ACC_T_KBD));
+  GtkWidget *li = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
+
   /* keyboard backlight, 0..3 like the BIOS value */
   GtkWidget *kbox = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 18);
   {
@@ -1420,6 +1368,18 @@ acc_page_perf (AccUI *u)
   gtk_box_append (GTK_BOX (kbox), kctl);
   gtk_box_append (GTK_BOX (li), kbox);
 
+  gtk_box_append (GTK_BOX (c), li);
+  return w_page_titled (c, ACC_T_KBD);
+}
+
+/* ------------------------------------------------ touchpad page ------- */
+GtkWidget *
+acc_page_touchpad (AccUI *u)
+{
+  (void) u;
+  GtkWidget *c = w_picard (acc_tr (ACC_T_TOUCHPAD));
+  GtkWidget *li = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
+
   /* touchpad block — Input Device group, through the desktop setting */
   {
     GtkWidget *ctl;
@@ -1450,88 +1410,7 @@ acc_page_perf (AccUI *u)
   }
 
   gtk_box_append (GTK_BOX (c), li);
-  return w_page_titled (c, ACC_T_NAV_FANS);
-}
-
-/* system page ------------------------------------------------------------ */
-GtkWidget *
-acc_page_sys (AccUI *u)
-{
-  (void) u;
-  GtkWidget *c = w_picard (acc_tr (ACC_T_NAV_SYS));
-  GtkWidget *li = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
-
-  GtkWidget *block = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 18);
-  {
-    GtkWidget *cim = gtk_image_new_from_icon_name
-      ("preferences-system-symbolic");
-    gtk_image_set_pixel_size (GTK_IMAGE (cim), 40);
-    gtk_widget_add_css_class (cim, "cardicon");
-    gtk_widget_set_valign (cim, GTK_ALIGN_START);
-    gtk_box_append (GTK_BOX (block), cim);
-  }
-  {
-    GtkWidget *cd = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
-    gtk_box_append (GTK_BOX (cd),
-                    w_lbl (acc_tr (ACC_T_NAV_SYS), "cardtitle", 0));
-    GtkWidget *csub = w_lbl (acc_tr (ACC_T_DIAG_SUB), "foot", 0);
-    gtk_label_set_wrap (GTK_LABEL (csub), TRUE);
-    gtk_label_set_width_chars (GTK_LABEL (csub), 24);
-    gtk_box_append (GTK_BOX (cd), csub);
-    gtk_widget_set_valign (cd, GTK_ALIGN_START);
-    gtk_box_append (GTK_BOX (block), cd);
-  }
-  {
-    GtkWidget *ctl = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
-    gtk_widget_set_hexpand (ctl, TRUE);
-    gtk_box_append (GTK_BOX (ctl), w_row (acc_tr (ACC_T_SYS_OS), &f_sys_os));
-    gtk_box_append (GTK_BOX (ctl), w_row (acc_tr (ACC_T_CPU), &f_sys_cpu));
-    gtk_box_append (GTK_BOX (ctl), w_row (acc_tr (ACC_T_SYS_RAM), &f_sys_ram));
-    gtk_box_append (GTK_BOX (ctl), w_row (acc_tr (ACC_T_SYS_SSD), &f_sys_ssd));
-    gtk_box_append (GTK_BOX (ctl), w_row (acc_tr (ACC_T_BIOS), &f_sys_bios));
-    gtk_box_append (GTK_BOX (ctl), w_row (acc_tr (ACC_T_KERNEL), &f_sys_kernel));
-    GtkWidget *spb = acc_specs_button (acc_tr (ACC_T_SPECS), "actionbtn");
-    gtk_widget_set_halign (spb, GTK_ALIGN_START);
-    gtk_widget_set_margin_top (spb, 6);
-    gtk_box_append (GTK_BOX (ctl), spb);
-    gtk_box_append (GTK_BOX (block), ctl);
-  }
-  gtk_box_append (GTK_BOX (li), block);
-
-  /* Connectivity card — live, read-only (kernel + iw, no root) */
-  {
-    GtkWidget *ctl;
-    GtkWidget *conn = w_feat ("network-wireless-symbolic",
-                              acc_tr (ACC_T_CONN), NULL, &ctl);
-    gchar *iface = wifi_iface ();
-    gchar *ssid = wifi_ssid (iface);
-    f_conn_wifi = w_lbl (ssid ? ssid : acc_tr (ACC_T_NOT_CONN), "val", 0);
-    gtk_widget_set_hexpand (f_conn_wifi, TRUE);
-    f_conn_wifi_sub = w_lbl (iface ? iface : "—", "foot", 0);
-    GtkWidget *wr = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_append (GTK_BOX (wr), w_lbl (acc_tr (ACC_T_WIFI), "dim", 0));
-    gtk_box_append (GTK_BOX (wr), f_conn_wifi);
-
-    gchar *bt = bt_radio ();
-    f_conn_bt = w_lbl (bt ? acc_tr (g_strcmp0 (bt, "on") == 0
-                                    ? ACC_T_ON : ACC_T_OFF) : "—",
-                       "val", 1);
-    gtk_widget_set_hexpand (f_conn_bt, TRUE);
-    GtkWidget *br = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_append (GTK_BOX (br), w_lbl (acc_tr (ACC_T_BT), "dim", 0));
-    gtk_box_append (GTK_BOX (br), f_conn_bt);
-
-    gtk_box_append (GTK_BOX (ctl), wr);
-    gtk_box_append (GTK_BOX (ctl), f_conn_wifi_sub);
-    gtk_box_append (GTK_BOX (ctl), br);
-    gtk_box_append (GTK_BOX (li), conn);
-    g_free (bt);
-    g_free (ssid);
-    g_free (iface);
-  }
-
-  gtk_box_append (GTK_BOX (c), li);
-  return w_page_titled (c, ACC_T_GRP_SYS);
+  return w_page_titled (c, ACC_T_TOUCHPAD);
 }
 
 /* ------------------------------------------------ settings page ------ */
@@ -1767,126 +1646,6 @@ acc_page_settings (AccUI *u)
   return w_page_titled (c, ACC_T_GRP_GEN);
 }
 
-/* ------------------------------------------------ support page ------- */
-GtkWidget *
-acc_page_support (AccUI *u)
-{
-  (void) u;
-  GtkWidget *c = w_picard (acc_tr (ACC_T_NAV_UPD));
-  GtkWidget *li = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
-
-  /* software status: facts read from this install, never invented */
-  {
-    GtkWidget *status = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8);
-
-    GtkWidget *ver = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_append (GTK_BOX (ver), w_lbl (acc_tr (ACC_T_UPD_APP), "dim", 0));
-    gtk_box_append (GTK_BOX (ver), w_lbl (ACC_VERSION, "val", 1));
-    gtk_box_append (GTK_BOX (status), ver);
-
-    GtkWidget *helper = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_append (GTK_BOX (helper),
-                    w_lbl (acc_tr (ACC_T_SERVICE_HELPER), "dim", 0));
-    gtk_box_append (GTK_BOX (helper),
-                    w_lbl (acc_tr (acc_ctl_available () ? ACC_T_INSTALLED
-                                                       : ACC_T_MISSING),
-                           "val", 1));
-    gtk_box_append (GTK_BOX (status), helper);
-
-    GtkWidget *svc = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_append (GTK_BOX (svc), w_lbl ("asusd", "dim", 0));
-    gtk_box_append (GTK_BOX (svc),
-                    w_lbl (acc_tr (acc_asusd_available () ? ACC_T_RUNNING
-                                                         : ACC_T_STOPPED),
-                           "val", 1));
-    gtk_box_append (GTK_BOX (status), svc);
-
-    GtkWidget *guide = w_lbl (acc_tr (ACC_T_UPD_GUIDE), "cardtitle", 0);
-    gtk_box_append (GTK_BOX (status), guide);
-    GtkWidget *body = w_lbl (acc_tr (ACC_T_UPD_GUIDE_BODY), "foot", 0);
-    gtk_label_set_wrap (GTK_LABEL (body), TRUE);
-    gtk_box_append (GTK_BOX (status), body);
-    gtk_box_append (GTK_BOX (li), status);
-    gtk_box_append (GTK_BOX (li), gtk_separator_new (GTK_ORIENTATION_HORIZONTAL));
-  }
-
-  /* warranty — honestly handled on ASUS's own site */
-  {
-    GtkWidget *ctl;
-    GtkWidget *row = w_feat ("security-high-symbolic",
-                             acc_tr (ACC_T_WARRANTY),
-                             acc_tr (ACC_T_WARRANTY_SUB), &ctl);
-    GtkWidget *web = gtk_link_button_new_with_label
-      ("https://www.asus.com/support/", acc_tr (ACC_T_OPEN_WEB));
-    gtk_widget_add_css_class (web, "primarybtn");
-    gtk_widget_set_halign (web, GTK_ALIGN_END);
-    gtk_box_append (GTK_BOX (ctl), web);
-    gtk_box_append (GTK_BOX (li), row);
-  }
-
-  /* drivers & downloads */
-  {
-    GtkWidget *ctl;
-    GtkWidget *row = w_feat ("software-update-available-symbolic",
-                             acc_tr (ACC_T_SUPPORT),
-                             acc_tr (ACC_T_SUPPORT_SUB), &ctl);
-    GtkWidget *web = gtk_link_button_new_with_label
-      ("https://www.asus.com/support/Download-Center/",
-       acc_tr (ACC_T_DRIVERS));
-    gtk_widget_add_css_class (web, "primarybtn");
-    gtk_widget_set_halign (web, GTK_ALIGN_END);
-    gtk_box_append (GTK_BOX (ctl), web);
-    gtk_box_append (GTK_BOX (li), row);
-  }
-
-  /* service links — MyASUS "Customer Support" quick actions */
-  {
-    GtkWidget *ctl;
-    GtkWidget *row = w_feat ("system-help-symbolic",
-                             acc_tr (ACC_T_SERVICE),
-                             acc_tr (ACC_T_SERVICE_SUB), &ctl);
-    struct { const gchar *url; AccStr txt; } links[] = {
-      { "https://www.asus.com/support/warranty-status-inquiry",
-        ACC_T_WARRANTY_CHECK },
-      { "https://www.asus.com/support/rma-location",
-        ACC_T_REPAIR },
-      { "https://www.asus.com/support/service-center-location",
-        ACC_T_SERVICE_LOC },
-      { "https://www.asus.com/support/CallUs",
-        ACC_T_CONTACT },
-    };
-    for (gsize i = 0; i < G_N_ELEMENTS (links); i++)
-      {
-        GtkWidget *b = gtk_link_button_new_with_label (links[i].url,
-                                                       acc_tr (links[i].txt));
-        gtk_widget_add_css_class (b, "qrow");
-        gtk_widget_set_halign (b, GTK_ALIGN_FILL);
-        gtk_box_append (GTK_BOX (ctl), b);
-      }
-    gtk_box_append (GTK_BOX (li), row);
-  }
-
-  /* diagnosis now lives in its own top-level section */
-  {
-    GtkWidget *ctl;
-    GtkWidget *row = w_feat ("applications-utilities-symbolic",
-                             acc_tr (ACC_T_DIAG_TITLE),
-                             acc_tr (ACC_T_DIAG_SUB), &ctl);
-    GtkWidget *go = gtk_button_new_with_label (acc_tr (ACC_T_NAV_DIAG));
-    gtk_widget_add_css_class (go, "primarybtn");
-    gtk_widget_set_halign (go, GTK_ALIGN_END);
-    g_signal_connect (go, "clicked",
-                      G_CALLBACK (+[] (GtkButton *, gpointer) {
-                        acc_ui_nav_to ("diagnosis");
-                      }), NULL);
-    gtk_box_append (GTK_BOX (ctl), go);
-    gtk_box_append (GTK_BOX (li), row);
-  }
-
-  gtk_box_append (GTK_BOX (c), li);
-  return w_page_titled (c, ACC_T_NAV_UPD);
-}
-
 void
 acc_page_refresh (AccUI *u)
 {
@@ -1947,6 +1706,12 @@ acc_page_refresh (AccUI *u)
                           pol == 0 ? acc_tr (ACC_T_POL_STD)
                           : pol == 1 ? acc_tr (ACC_T_POL_BAL)
                           : pol == 2 ? acc_tr (ACC_T_POL_MAX) : "—");
+      if (f_pol_std)
+        {
+          gtk_check_button_set_active (GTK_CHECK_BUTTON (f_pol_std), pol == 0);
+          gtk_check_button_set_active (GTK_CHECK_BUTTON (f_pol_bal), pol == 1);
+          gtk_check_button_set_active (GTK_CHECK_BUTTON (f_pol_max), pol == 2);
+        }
     }
 
   /* gpu page */
@@ -2268,28 +2033,6 @@ acc_page_refresh (AccUI *u)
         }
     }
 
-  /* system page */
-  if (f_sys_os)
-    {
-      gchar *v = sysinfo_os ();
-      gtk_label_set_text (GTK_LABEL (f_sys_os), v);
-      g_free (v);
-      v = sysinfo_cpu ();
-      gtk_label_set_text (GTK_LABEL (f_sys_cpu), v);
-      g_free (v);
-      g_snprintf (buf, sizeof buf, "%.0f GB", sysinfo_ram_gb ());
-      gtk_label_set_text (GTK_LABEL (f_sys_ram), buf);
-      v = sysinfo_nvme_model ();
-      gtk_label_set_text (GTK_LABEL (f_sys_ssd), v);
-      g_free (v);
-      v = dmi_bios_version ();
-      gtk_label_set_text (GTK_LABEL (f_sys_bios), v ? v : "—");
-      g_free (v);
-      v = acc_read_trim ("/proc/sys/kernel/osrelease");
-      gtk_label_set_text (GTK_LABEL (f_sys_kernel), v ? v : "—");
-      g_free (v);
-    }
-
   /* settings page */
   if (f_helper)
     {
@@ -2342,6 +2085,7 @@ acc_page_teardown (void)
   f_bat_health = NULL;
   f_lim_full = f_lim_bal = f_lim_life = NULL;
   f_bat_limit = f_bat_pol = NULL;
+  f_pol_std = f_pol_bal = f_pol_max = NULL;
   f_gpu_name = f_gpu_bar = f_gpu_util = f_gpu_temp = NULL;
   f_gpu_drv = f_gpu_now = f_gpu_vram = f_gpu_power = f_gpu_out = NULL;
   f_gpu_spin = NULL;
@@ -2361,8 +2105,6 @@ acc_page_teardown (void)
   f_kbd_cur = NULL;
   for (int i = 0; i < 4; i++)
     f_kbd[i] = NULL;
-  f_sys_os = f_sys_cpu = f_sys_ram = f_sys_ssd = f_sys_bios = f_sys_kernel = NULL;
-  f_conn_wifi = f_conn_wifi_sub = f_conn_bt = NULL;
   f_helper = NULL;
   f_agent = NULL;
 }

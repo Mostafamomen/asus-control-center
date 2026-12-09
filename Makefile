@@ -1,7 +1,7 @@
 # ASUSCraft
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-VERSION  ?= 1.2.5
+VERSION  ?= 2.0.0
 CXX      ?= g++
 CXXFLAGS ?= -O2 -g -Wall -Wextra
 CXXFLAGS += -std=gnu++20
@@ -27,11 +27,11 @@ SRCS = src/main.cpp \
        src/control/gfx.cpp src/control/muxreq.cpp src/control/softdim.cpp src/control/backlight.cpp \
        src/control/nightlight.cpp src/control/touchpadctl.cpp \
        src/control/commands.cpp src/control/agent.cpp src/control/hostcmd.cpp \
-       src/control/sbp_local.cpp src/control/nlsettings.cpp src/control/portal.cpp \
+       src/control/sbp_local.cpp src/control/nlsettings.cpp \
        src/user/user.cpp \
-       src/ui/window.cpp src/ui/home.cpp src/ui/theme.cpp src/ui/ring.cpp \
-       src/ui/spark.cpp src/ui/pages.cpp src/ui/hubs.cpp src/ui/sysdiag.cpp \
-       src/ui/sysmgr.cpp src/ui/softcenter.cpp src/ui/pcmanager.cpp src/ui/systest.cpp src/ui/mcui.cpp src/ui/login.cpp src/ui/specs.cpp
+       src/ui/window.cpp src/ui/controls.cpp src/ui/scans.cpp \
+       src/ui/theme.cpp src/ui/ring.cpp src/ui/pages.cpp src/ui/sysdiag.cpp \
+       src/ui/mcui.cpp src/ui/login.cpp src/ui/specs.cpp
 
 BIN = asus-control-center
 
@@ -43,7 +43,7 @@ $(BIN): $(SRCS)
 launcher-bin:
 	$(MAKE) -C launcher
 
-test: $(BIN) launcher-bin
+test: $(BIN)
 	./$(BIN) --check
 	bash -n data/acc-helper
 	./$(BIN) --self-test

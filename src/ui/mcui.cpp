@@ -82,6 +82,39 @@ mc_page (GtkWidget *child)
 }
 
 /* ------------------------------------------------------------------ */
+/* page header                                                         */
+/* ------------------------------------------------------------------ */
+GtkWidget *
+mc_page_head (const gchar *title, const gchar *sub)
+{
+  GtkWidget *h = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 18);
+  gtk_widget_add_css_class (h, "pagehead");
+
+  GtkWidget *col = gtk_box_new (GTK_ORIENTATION_VERTICAL, 3);
+  gtk_widget_set_hexpand (col, TRUE);
+  gtk_widget_set_valign (col, GTK_ALIGN_CENTER);
+  gtk_box_append (GTK_BOX (col), mc_label ("ASUSCraft", "eyebrow", 0));
+  gtk_box_append (GTK_BOX (col), mc_label (title, "pagetitle", 0));
+  GtkWidget *s = mc_label (sub, "pagesub", 0);
+  gtk_label_set_wrap (GTK_LABEL (s), TRUE);
+  gtk_label_set_max_width_chars (GTK_LABEL (s), 80);
+  gtk_box_append (GTK_BOX (col), s);
+  gtk_box_append (GTK_BOX (h), col);
+
+  gchar *mark = acc_asset_path ("asuscraft-logo.png");
+  if (mark)
+    {
+      GtkWidget *im = gtk_image_new_from_file (mark);
+      gtk_image_set_pixel_size (GTK_IMAGE (im), 58);
+      gtk_widget_add_css_class (im, "pageicon");
+      gtk_widget_set_valign (im, GTK_ALIGN_CENTER);
+      gtk_box_append (GTK_BOX (h), im);
+      g_free (mark);
+    }
+  return h;
+}
+
+/* ------------------------------------------------------------------ */
 /* three-column MyASUS setting block                                   */
 /* ------------------------------------------------------------------ */
 GtkWidget *
@@ -191,6 +224,16 @@ G_DEFINE_TYPE (McGray, mc_gray, GTK_TYPE_BOX)
 static gboolean s_gray_on = FALSE;
 static GtkWidget *s_gray_widget = NULL;
 
+/* The wrapper is destroyed with the window on a theme/language rebuild.
+ * Without this the next boot would queue a redraw on freed memory. */
+static void
+mc_gray_destroyed (GtkWidget *w, gpointer data)
+{
+  (void) data;
+  if (s_gray_widget == w)
+    s_gray_widget = NULL;
+}
+
 static void
 mc_gray_snapshot (GtkWidget *w, GtkSnapshot *snap)
 {
@@ -237,6 +280,7 @@ mc_gray_new (GtkWidget *child)
   GtkWidget *w = (GtkWidget *) g_object_new (mc_gray_get_type (), NULL);
   gtk_box_append (GTK_BOX (w), child);
   s_gray_widget = w;
+  g_signal_connect (w, "destroy", G_CALLBACK (mc_gray_destroyed), NULL);
   return w;
 }
 

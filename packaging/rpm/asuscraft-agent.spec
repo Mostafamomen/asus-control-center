@@ -1,5 +1,5 @@
 Name:           asuscraft-agent
-Version:        1.2.5
+Version:        2.0.0
 Release:        1%{?dist}
 Summary:        The ASUSCraft host agent: lets a sandboxed ASUSCraft reach the hardware
 
@@ -57,6 +57,12 @@ make -C agent
 %{_datadir}/asuscraft-agent/
 
 %changelog
+* Wed Dec 09 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 2.0.0-1
+- The host agent for ASUS Control Center 2.0, released together with the
+  app. Its D-Bus interface version is unchanged; the command table it
+  shares with the app lost the entries only the removed pages used.
+- It still holds no privilege of its own: every privileged change goes
+  through the whitelist-only helper under the unchanged polkit action.
 * Thu Nov 12 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.5-1
 - The host agent for ASUSCraft 1.2.5: a thin, unprivileged, D-Bus
   activated session service that lets the Flatpak reach the machine.

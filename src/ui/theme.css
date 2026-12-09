@@ -502,6 +502,10 @@ headerbar button { color: #0B1722; }
 }
 .acnav > row:selected image { color: #0891B2; }
 .acnav > row label { font-size: 13px; }
+/* nested Controls categories: compact, indented (indent set in code so it
+ * follows the text direction), never a second navigation system */
+.acnav > row.navchild { min-height: 31px; }
+.acnav > row.navchild label { font-size: 12px; }
 .navgroup { color: #7B909E; letter-spacing: 0.7px; font-size: 10px; }
 .userchip { border-top: 1px solid #E3ECF3; }
 .userchip image { color: #0891B2; }

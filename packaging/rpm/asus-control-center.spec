@@ -1,5 +1,5 @@
 Name:           asus-control-center
-Version:        1.2.5
+Version:        2.0.0
 Release:        1%{?dist}
 Summary:        Battery, performance, GPU and display controls for ASUS laptops
 
@@ -61,6 +61,17 @@ appstreamcli validate --no-net %{buildroot}%{_metainfodir}/io.github.asuscontrol
 %{_datadir}/asus-control-center/
 
 %changelog
+* Wed Dec 09 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 2.0.0-1
+- ASUS Control Center 2.0: the main window now has exactly two primary
+  sections, Controls and Scans.
+- Controls groups battery, performance, GPU, display, keyboard and
+  touchpad; Scans adds structured read-only detection, ASUS integration
+  and capability results with an exportable report, and keeps the
+  detailed diagnostics.
+- Removed the generic PC Manager, System Manager, Software Center, Quick
+  Actions and the duplicate System Testing page.
+- Pruned the host command table to the commands the remaining features
+  use. The whitelist helper and its polkit action are unchanged.
 * Thu Nov 12 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.5-1
 - ASUSCraft 1.2.5: the Flatpak distribution and the separately packaged
   host agent (asuscraft-agent).

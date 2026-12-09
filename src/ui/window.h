@@ -4,66 +4,17 @@
 #ifndef ACC_WINDOW_H
 #define ACC_WINDOW_H
 #include <gtk/gtk.h>
-#include "ring.h"
-#include "spark.h"
 
 G_BEGIN_DECLS
 
+/* Shared state passed to the page builders. The pages own their widgets;
+ * this struct only carries the refresh guard. */
 typedef struct
 {
-  /* hero */
-  GtkWidget *hero_bat;    /* "Battery: 71% · Charging" chip */
-  gint64     oled_touch;  /* ms of last user brightness drag (0=none) */
-  GtkWidget *bat_small;   /* status caption under the battery ring    */
-  GtkWidget *fan_small;   /* caption under the temperature ring       */
-
-  /* MyASUS-style stat tiles (top band of the dashboard) */
-  GtkWidget *tile_bat;      /* battery %                               */
-  GtkWidget *tile_cpu;      /* CPU load %                              */
-  GtkWidget *tile_cputemp;  /* CPU °C shown next to the load           */
-  GtkWidget *tile_mem;      /* memory used %                           */
-  GtkWidget *tile_disk;     /* disk used %                             */
-  GtkWidget *tile_disksub;  /* "used / total" subtitle                 */
-  GtkWidget *lap_bat;       /* battery % drawn on the laptop mock      */
-
-  /* battery */
-  AccRing *ring_bat;
-  GtkWidget *bat_wh_now;
-  GtkWidget *bat_wh_full;
-  GtkWidget *bat_cycles;
-  GtkWidget *bat_limit_scale;
-  GtkWidget *bat_limit_val;
-  GtkWidget *bat_switch;
-
-  /* gpu */
-  GtkWidget *gpu_name;
-  GtkWidget *gpu_vram;
-  GtkWidget *gpu_pill;
-  GtkWidget *gpu_bar;
-  GtkWidget *gpu_util;
-  GtkWidget *gpu_temp;
-
-  /* oled */
-  GtkWidget *oled_mode;   /* refresh-rate value label            */
-  GtkWidget *oled_scale;  /* brightness slider (live)            */
-  GtkWidget *oled_pct;
-
-  /* system */
-  GtkWidget *sys_os;
-  GtkWidget *sys_ram;
-  GtkWidget *sys_ssd;
-  GtkWidget *sys_temp;
-
-  /* fans */
-  AccRing *ring_fan;
-  GtkWidget *fan_cpu;
-  GtkWidget *fan_gpu;
-  AccSpark *spark;
-
   gboolean syncing;
 } AccUI;
 
-/* module-private casts (window.c / home.c only) */
+/* module-private cast (window.cpp only) */
 #define ACC_UI_CAST(x) ((AccUI *) (x))
 
 void        acc_ui_boot (GtkApplication *app);   /* creates window */

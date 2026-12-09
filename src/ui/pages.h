@@ -12,9 +12,9 @@ GtkWidget *acc_page_bat      (AccUI *u);
 GtkWidget *acc_page_gpu      (AccUI *u);
 GtkWidget *acc_page_disp     (AccUI *u);
 GtkWidget *acc_page_perf     (AccUI *u);
-GtkWidget *acc_page_sys      (AccUI *u);
+GtkWidget *acc_page_kbd      (AccUI *u);
+GtkWidget *acc_page_touchpad (AccUI *u);
 GtkWidget *acc_page_settings (AccUI *u);
-GtkWidget *acc_page_support  (AccUI *u);
 
 /* pushes current sysfs state into the page widgets (called from refresh) */
 void acc_page_refresh (AccUI *u);

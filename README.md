@@ -2,9 +2,9 @@
 
 <img src="assets/asuscraft.svg" width="96" alt="ASUSCraft logo">
 
-# ASUSCraft
+# ASUS Control Center
 
-**Battery, performance, GPU and display controls for ASUS laptops on Linux.**
+**Battery, performance, GPU, display, keyboard and touchpad controls for ASUS laptops on Linux.**
 
 [![Packages](https://github.com/Mostafamomen/asus-control-center/actions/workflows/packages.yml/badge.svg)](https://github.com/Mostafamomen/asus-control-center/actions/workflows/packages.yml)
 [![Latest release](https://img.shields.io/github/v/release/Mostafamomen/asus-control-center?sort=semver)](https://github.com/Mostafamomen/asus-control-center/releases/latest)
@@ -12,24 +12,37 @@
 ![GTK 4 + libadwaita](https://img.shields.io/badge/GTK_4-libadwaita-4a86cf)
 ![Fedora | Ubuntu | Mint | Zorin | Debian](https://img.shields.io/badge/Fedora%20%7C%20Ubuntu%20%7C%20Mint%20%7C%20Zorin%20%7C%20Debian-supported-success)
 
-<img src="docs/screenshots/light/home.png" alt="ASUSCraft home page" width="900">
+<img src="docs/screenshots/light/battery.png" alt="ASUS Control Center controls" width="900">
 
 </div>
 
-ASUSCraft puts the hardware information and the controls your ASUS laptop's firmware exposes into one GTK 4 window, in the spirit of MyASUS on Windows. It is an independent open-source project and is **not affiliated with or endorsed by ASUS**.
+ASUS Control Center puts the hardware information and the controls your ASUS laptop's firmware exposes into one GTK 4 window, in the spirit of MyASUS on Windows. It is an independent open-source project and is **not affiliated with or endorsed by ASUS**.
+
+## Controls and Scans
+
+The main window has exactly two sections.
+
+**Controls** is where supported laptop settings live, grouped into Battery
+care, Performance, Graphics, Display, Keyboard backlight and Touchpad. Every
+control shows its current hardware state, and a control your laptop does not
+expose stays disabled with the reason instead of failing.
+
+**Scans** is read-only. It identifies the machine, checks ASUS compatibility,
+detects the ASUS Linux services and kernel interfaces, and reports each
+capability as Supported, Detected, Needs verification, Warning, Failed or Not
+available. It never writes to the hardware, and it exports a text report. The
+detailed diagnostic checks from earlier releases live in the second Scans tab.
 
 ## Features
 
 - **Battery care:** charge limit (60 / 80 / 100 %) and charging mode where the embedded controller exposes them.
 - **Performance:** Quiet, Balanced and Performance profiles, with live fan speed and temperatures.
-- **GPU:** MUX switching (Hybrid / Ultimate) and iGPU-only mode through `supergfxctl`, plus NVIDIA telemetry.
+- **GPU:** MUX switching (Hybrid / Ultimate) and NVIDIA telemetry; iGPU-only mode only where the firmware really exposes a dGPU switch.
 - **Display:** hardware backlight, flicker-free OLED dimming below the panel's lowest level, eye-care and e-reading (greyscale) modes.
-- **Keyboard and touchpad:** keyboard backlight level and touchpad on/off.
-- **System info:** CPU, memory, storage, graphics, display, OS, BIOS and network at a glance.
+- **Keyboard and touchpad:** keyboard backlight level and touchpad on/off through the desktop's own setting.
+- **Scans:** hardware identification, ASUS compatibility, Linux service and driver integration, interface read verification and independent read/write capability states.
 - **Safe by design:** the app never runs as root. Hardware changes go through a small whitelist-only helper started with `pkexec`, so you are asked for your password and nothing else can be passed through. See [docs/security.md](docs/security.md).
 - **English and Arabic**, light and dark styles.
-
-Controls your laptop does not expose stay disabled instead of failing.
 
 ## Screenshots
 
@@ -39,25 +52,9 @@ Controls your laptop does not expose stay disabled instead of failing.
 | ![GPU](docs/screenshots/light/gpu.png) | ![GPU, dark](docs/screenshots/dark/gpu.png) |
 | ![Performance](docs/screenshots/light/performance.png) | ![Performance, dark](docs/screenshots/dark/performance.png) |
 | ![Display](docs/screenshots/light/display.png) | ![Display, dark](docs/screenshots/dark/display.png) |
-| ![System info](docs/screenshots/light/system.png) | ![Home, dark](docs/screenshots/dark/Home.png) |
 
-### More screens (light)
-
-| | |
-|---|---|
-| ![Home](<docs/images/Light Mode/Home.png>) | ![Customization](<docs/images/Light Mode/Customization.png>) |
-| ![Battery](<docs/images/Light Mode/Battery.png>) | ![Hardware](<docs/images/Light Mode/Hardware.png>) |
-| ![System diagnosis](<docs/images/Light Mode/System Diagnosis.png>) | ![Updates and support](<docs/images/Light Mode/Updates and support.png>) |
-| ![Settings](<docs/images/Light Mode/Settings.png>) |  |
-
-### More screens (dark)
-
-| | |
-|---|---|
-| ![Customization](<docs/images/Dark/cutumization.png>) | ![Graphics](<docs/images/Dark/Graphics.png>) |
-| ![Hardware](<docs/images/Dark/Hardware.png>) | ![Display](<docs/images/Dark/Display .png>) |
-| ![System diagnosis](<docs/images/Dark/system Diagnosis.png>) | ![Updates and support](<docs/images/Dark/Updates and support.png>) |
-| ![Battery](<docs/images/Dark/Battery.png>) |  |
+These screenshots are from the 1.x page layout; the controls themselves are
+the same and now live under Controls.
 
 ## Install
 

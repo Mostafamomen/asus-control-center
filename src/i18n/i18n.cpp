@@ -245,6 +245,21 @@ static const gchar *const EN[] = {
   "This control needs the host agent.",
   "The state of the shutdown hook cannot be read from here. Check it with: "
   "systemctl is-enabled asus-shutdown.service",
+  /* 2.0: two primary sections + structured scans */
+  "Controls", "Scans",
+  "Change the settings your ASUS laptop supports.",
+  "Read-only checks of the hardware, ASUS services and Linux integration.",
+  "Run scan", "Export report", "Ready. Nothing has been checked yet.",
+  "Scanning…", "Scan complete.", "Report saved to: %s",
+  "Device & hardware", "ASUS compatibility", "Linux integration",
+  "Hardware interfaces", "Environment",
+  "Detected", "Needs verification", "Warning", "Failed",
+  "Read verified",
+  "Write not tested (changes require an explicit action in Controls)",
+  "Details",
+  "Laptop model", "ASUS laptop", "ASUS kernel interfaces",
+  "Polkit policy", "Desktop environment", "Native install",
+  "Full hardware snapshot", "Sandbox",
 };
 
 static const gchar *const AR[] = {
@@ -486,6 +501,21 @@ static const gchar *const AR[] = {
   "يحتاج هذا العنصر إلى وكيل المضيف.",
   "لا يمكن قراءة حالة خطّاف الإيقاف من هنا. تحقق منها بالأمر: "
   "systemctl is-enabled asus-shutdown.service",
+  /* 2.0: two primary sections + structured scans */
+  "التحكم", "الفحوصات",
+  "غيّر الإعدادات التي يدعمها حاسوب ASUS الخاص بك.",
+  "فحوصات للقراءة فقط للعتاد وخدمات ASUS وتكامل لينكس.",
+  "تشغيل الفحص", "تصدير التقرير", "جاهز. لم يتم فحص أي شيء بعد.",
+  "جارٍ الفحص…", "اكتمل الفحص.", "حُفظ التقرير في: %s",
+  "الجهاز والعتاد", "توافق ASUS", "تكامل لينكس",
+  "واجهات العتاد", "البيئة",
+  "تم اكتشافه", "يحتاج إلى تحقق", "تحذير", "فشل",
+  "تم التحقق من القراءة",
+  "لم تُختبر الكتابة (التغييرات تتطلب إجراءً صريحاً من صفحة التحكم)",
+  "التفاصيل",
+  "طراز الحاسوب", "حاسوب ASUS", "واجهات ASUS في النواة",
+  "سياسة Polkit", "بيئة سطح المكتب", "تثبيت أصلي",
+  "لقطة كاملة للعتاد", "العزلة",
 };
 
 /* count mismatch guard: arrays must both be exactly ACC_T_COUNT long.

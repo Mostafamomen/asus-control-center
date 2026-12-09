@@ -4,16 +4,16 @@
   <id>io.github.asuscontrolcenter.AsusControlCenter</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
-  <name>ASUSCraft</name>
+  <name>ASUS Control Center</name>
   <summary>Intelligent ASUS Laptop Management</summary>
   <developer id="io.github.mostafamomen">
     <name>Mostafa Momen</name>
   </developer>
   <description>
     <p>
-      ASUSCraft is a community-built app that brings the hardware
-      information and controls of an ASUS laptop into one window. It is not
-      affiliated with or endorsed by ASUS.
+      ASUS Control Center is a community-built app that brings the
+      hardware information and controls of an ASUS laptop into one window.
+      It is not affiliated with or endorsed by ASUS.
     </p>
     <ul>
       <li>Battery charge limits and charging modes</li>
@@ -69,6 +69,17 @@
     <keyword>oled</keyword>
   </keywords>
   <releases>
+    <release version="2.0.0" date="2026-12-09">
+      <description>
+        <p>A focused two-section control center: Controls and Scans.</p>
+        <ul>
+          <li>Controls: battery, performance, GPU, display, keyboard and touchpad in one place</li>
+          <li>Scans: read-only hardware, ASUS integration and capability checks with an exportable report</li>
+          <li>Removed the generic PC Manager, System Manager, Software Center and the duplicate test pages</li>
+          <li>The host agent and the whitelist-only polkit helper are unchanged</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.5" date="2026-11-12">
       <description>
         <p>The Flatpak distribution and the separately packaged host agent, with cross-desktop-environment support.</p>

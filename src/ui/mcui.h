@@ -36,6 +36,9 @@ GtkWidget *mc_card   (void);                         /* plain white card     */
 GtkWidget *mc_panel  (const gchar *title);           /* accent card + header */
 GtkWidget *mc_page   (GtkWidget *child);             /* scrollable page body */
 
+/* page header: eyebrow + title + subtitle + the app mark ------------- */
+GtkWidget *mc_page_head (const gchar *title, const gchar *sub);
+
 /* MyASUS three-column setting block: icon | text | controls ------------- */
 GtkWidget *mc_feature (const gchar *icon, const gchar *title,
                        const gchar *desc, GtkWidget **out_ctl);
