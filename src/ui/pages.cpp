@@ -16,12 +16,10 @@
 #include "gpu_center.h"
 #include "../i18n/i18n.h"
 #include "../control/backlight.h"
-#include "../control/brightness.h"
 #include "../control/ctl.h"
 #include "../control/asusd.h"
 #include "../control/gfx.h"
 #include "../control/muxreq.h"
-#include "../control/softdim.h"
 #include "../control/nightlight.h"
 #include "../control/touchpadctl.h"
 #include "../control/hostcmd.h"
@@ -66,12 +64,11 @@ static AccMuxReqState s_mux_result = ACC_MUXREQ_NONE;
 static gint       s_mux_result_mode = -1;
 static gchar     *s_mux_result_reason = NULL;
 /* display page */
-static GtkWidget *f_dsp_res, *f_dsp_slider, *f_dsp_pct;
+static GtkWidget *f_dsp_res;
 static GtkWidget *f_bl_slider, *f_bl_pct;
 static GtkWidget *f_dsp_model, *f_dsp_outputs;
 static gint64     s_out_at = 0;
-static gint64      s_dsp_touch = 0;   /* ms of last user slider drag    */
-static gint64      s_bl_touch = 0;    /* same, for the backlight slider  */
+static gint64     s_bl_touch = 0;   /* ms of last backlight slider drag */
 /* perf page */
 static AccRing   *f_perf_ring;
 static GtkWidget *f_fan_cpu, *f_fan_gpu, *f_perf_temp;
@@ -136,6 +133,41 @@ static void
 w_done (gboolean ok)
 {
   acc_ui_toast (acc_tr (ok ? ACC_T_WROK : ACC_T_WRERR));
+}
+
+/* Battery writes have their own failure messages. The generic toast hid
+ * whether the user dismissed polkit, the firmware refused the value, or the
+ * interface is read-only. The exact helper/pkexec stderr is kept in
+ * acc_ctl_last_error() and logged for diagnosis. */
+static void
+battery_done (gboolean ok, gboolean policy)
+{
+  if (ok)
+    {
+      acc_ui_toast (acc_tr (ACC_T_WROK));
+      return;
+    }
+
+  gint code = acc_ctl_last_exit ();
+  const gchar *e = acc_ctl_last_error ();
+  if (e && *e)
+    g_printerr ("battery %s: %s (exit %d)\n",
+                policy ? "charging policy" : "charge limit", e, code);
+
+  if (code == 126)
+    acc_ui_toast (acc_tr (ACC_T_ERR_AUTH));
+  else if (code == 127)
+    acc_ui_toast (acc_tr (ACC_T_BAT_AUTH_FAIL));
+  else if (code == 4)
+    acc_ui_toast (acc_tr (ACC_T_BAT_ERR_FW));
+  else if (code == 1 && e && strstr (e, "not installed"))
+    acc_ui_toast (acc_tr (ACC_T_BAT_HELPER_FAIL));
+  else if (code == 1)
+    acc_ui_toast (acc_tr (ACC_T_BAT_RO));
+  else if (code == 2 || code < 0)
+    acc_ui_toast (acc_tr (ACC_T_BAT_HELPER_FAIL));
+  else
+    acc_ui_toast (acc_tr (ACC_T_WRERR));
 }
 
 /* --- busy indicator for the async apply jobs -------------------------
@@ -223,7 +255,7 @@ static void
 limit_cb (GtkCheckButton *b, gpointer pct){
   if (s_sync || !gtk_check_button_get_active (b))
     return;
-  w_done (acc_ctl_set_charge ((int) (gintptr) pct));
+  battery_done (acc_ctl_set_charge ((int) (gintptr) pct), FALSE);
   acc_page_refresh (NULL);
 }
 
@@ -233,7 +265,7 @@ policy_cb (GtkCheckButton *b, gpointer mode)
 {
   if (s_sync || !gtk_check_button_get_active (b))
     return;
-  w_done (acc_ctl_set_charge_mode ((int) (gintptr) mode));
+  battery_done (acc_ctl_set_charge_mode ((int) (gintptr) mode), TRUE);
   acc_page_refresh (NULL);
 }
 
@@ -307,14 +339,17 @@ acc_page_bat (AccUI *u)
     gtk_widget_set_valign (f_lim_life, GTK_ALIGN_CENTER);
     gtk_widget_set_valign (f_lim_bal,  GTK_ALIGN_CENTER);
     gtk_widget_set_valign (f_lim_full, GTK_ALIGN_CENTER);
-    /* gate on the EC file (name varies by kernel): no file → no write,
-     * so no clickable card */
+    /* gate on the EC file (name varies by kernel): no file or a 0444
+     * attribute → no write, so no clickable card */
+    gboolean any_readonly = FALSE;
     gchar *limf = acc_dev_charge_limit_file ();
-    if (!limf)
+    gboolean lim_w = limf && acc_dev_file_root_writable (limf);
+    if (!lim_w)
       {
         gtk_widget_set_sensitive (f_lim_life, FALSE);
         gtk_widget_set_sensitive (f_lim_bal,  FALSE);
         gtk_widget_set_sensitive (f_lim_full, FALSE);
+        any_readonly = limf != NULL;
       }
     g_free (limf);
     gtk_box_append (GTK_BOX (ctl), limrow);
@@ -345,11 +380,18 @@ acc_page_bat (AccUI *u)
         gtk_box_append (GTK_BOX (prow), pbtn[i]);
       }
     gchar *polf = acc_dev_wmi_file ("charge_mode");
-    if (!polf)
-      for (guint i = 0; i < G_N_ELEMENTS (pbtn); i++)
-        gtk_widget_set_sensitive (pbtn[i], FALSE);
+    gboolean pol_w = polf && acc_dev_file_root_writable (polf);
+    if (!pol_w)
+      {
+        for (guint i = 0; i < G_N_ELEMENTS (pbtn); i++)
+          gtk_widget_set_sensitive (pbtn[i], FALSE);
+        any_readonly = any_readonly || polf != NULL;
+      }
     g_free (polf);
     gtk_box_append (GTK_BOX (ctl), prow);
+    if (any_readonly)
+      gtk_box_append (GTK_BOX (ctl),
+                      w_lbl (acc_tr (ACC_T_BAT_RO), "foot", 0));
     gtk_box_append (GTK_BOX (care), ctl);
   }
   gtk_box_append (GTK_BOX (li), care);
@@ -749,38 +791,6 @@ acc_page_gpu (AccUI *u)
 }
 
 /* ------------------------------------------------ display page ------- */
-/* "Turn on / Enable OLED dimming": install or enable the bundled Soft
- * Brightness Plus for this user, then explain the logout it needs */
-static void
-softdim_cb (GtkButton *b, gpointer data)
-{
-  (void) data;
-  gchar *err = NULL;
-  gboolean fresh = acc_softdim_status () == ACC_SD_MISSING;
-  gboolean ok = fresh ? acc_softdim_install (&err)
-                      : acc_softdim_enable (&err);
-  if (ok)
-    {
-      acc_ui_toast (acc_tr (fresh ? ACC_T_SD_DONE : ACC_T_SD_ENABLED));
-      gtk_widget_set_sensitive (GTK_WIDGET (b), FALSE);
-    }
-  else
-    {
-      g_printerr ("OLED dimming: %s\n", err ? err : "?");
-      acc_ui_toast (acc_tr (ACC_T_SD_FAIL));
-    }
-  g_free (err);
-}
-
-static void
-dsp_cb (GtkRange *rng)
-{
-  if (s_sync)
-    return;
-  s_dsp_touch = g_get_monotonic_time () / 1000;
-  acc_brightness_set (gtk_range_get_value (rng));
-}
-
 /* the normal hardware backlight, on its own */
 static void
 bl_cb (GtkRange *rng)
@@ -811,10 +821,6 @@ acc_page_disp (AccUI *u)
     GtkWidget *cd = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
     gtk_box_append (GTK_BOX (cd),
                     w_lbl (acc_tr (ACC_T_PG_DISP), "cardtitle", 0));
-    GtkWidget *csub = w_lbl (acc_tr (ACC_T_SOFTDIM_SUB), "foot", 0);
-    gtk_label_set_wrap (GTK_LABEL (csub), TRUE);
-    gtk_label_set_width_chars (GTK_LABEL (csub), 24);
-    gtk_box_append (GTK_BOX (cd), csub);
     gtk_widget_set_valign (cd, GTK_ALIGN_START);
     gtk_box_append (GTK_BOX (block), cd);
   }
@@ -828,7 +834,7 @@ acc_page_disp (AccUI *u)
     f_dsp_outputs = gtk_box_new (GTK_ORIENTATION_VERTICAL, 3);
     gtk_box_append (GTK_BOX (ctl), f_dsp_outputs);
 
-    /* normal backlight first, then the OLED dimming below it */
+    /* the normal hardware backlight */
     GtkWidget *bl = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
     /* both slider labels share one width so the two tracks line up */
     GtkWidget *bl_l = w_lbl (acc_tr (ACC_T_HWRO), "dim", 0);
@@ -852,58 +858,6 @@ acc_page_disp (AccUI *u)
     else
       gtk_widget_set_sensitive (f_bl_slider, FALSE);
 
-    GtkWidget *dim = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *dim_l = w_lbl (acc_tr (ACC_T_SOFTDIM), "dim", 0);
-    gtk_label_set_width_chars (GTK_LABEL (dim_l), 16);
-    gtk_box_append (GTK_BOX (dim), dim_l);
-    f_dsp_slider = gtk_scale_new_with_range (GTK_ORIENTATION_HORIZONTAL,
-                                             (gdouble) 10, (gdouble) 100, 1);
-    gtk_scale_set_draw_value (GTK_SCALE (f_dsp_slider), FALSE);
-    gtk_widget_set_hexpand (f_dsp_slider, TRUE);
-    f_dsp_pct = w_lbl ("—", "val", 1);
-    gtk_box_append (GTK_BOX (dim), f_dsp_slider);
-    gtk_box_append (GTK_BOX (dim), f_dsp_pct);
-    gtk_box_append (GTK_BOX (ctl), dim);
-    if (acc_brightness_available ())
-      {
-        gtk_range_set_value (GTK_RANGE (f_dsp_slider),
-                             acc_brightness_get ());
-        g_signal_connect (f_dsp_slider, "value-changed",
-                          G_CALLBACK (dsp_cb), NULL);
-      }
-    else
-      gtk_widget_set_sensitive (f_dsp_slider, FALSE);
-
-    /* not installed / switched off: offer the bundled extension */
-    AccSoftDim sd = acc_softdim_status ();
-    if (sd != ACC_SD_ON)
-      {
-        gboolean can = sd == ACC_SD_DISABLED || acc_softdim_bundled ();
-        /* installing the extension writes into the user's own extension
-         * folder: only the host can do that */
-        if (can && acc_agent_sandboxed () && !acc_host_agent_ready ())
-          can = FALSE;
-        GtkWidget *need = w_lbl (acc_tr (!can ? ACC_T_SOFTDIM_NEED
-                                         : sd == ACC_SD_MISSING
-                                         ? ACC_T_SD_HINT_MISSING
-                                         : ACC_T_SD_HINT_OFF),
-                                 "foot", 0);
-        if (!can && acc_agent_sandboxed () && !acc_host_agent_ready ())
-          need = w_lbl (acc_tr (ACC_T_AGENT_NEEDED), "foot", 0);
-        gtk_label_set_wrap (GTK_LABEL (need), TRUE);
-        gtk_label_set_width_chars (GTK_LABEL (need), 30);
-        gtk_box_append (GTK_BOX (ctl), need);
-        if (can)
-          {
-            GtkWidget *btn = gtk_button_new_with_label
-              (acc_tr (sd == ACC_SD_MISSING ? ACC_T_SD_INSTALL
-                                            : ACC_T_SD_ENABLE));
-            gtk_widget_add_css_class (btn, "primarybtn");
-            gtk_widget_set_halign (btn, GTK_ALIGN_START);
-            g_signal_connect (btn, "clicked", G_CALLBACK (softdim_cb), NULL);
-            gtk_box_append (GTK_BOX (ctl), btn);
-          }
-      }
     gtk_box_append (GTK_BOX (block), ctl);
   }
   gtk_box_append (GTK_BOX (li), block);
@@ -1703,6 +1657,7 @@ refresh_battery (void)
 
       gchar *thrf = acc_dev_charge_limit_file ();
       int thr = thrf ? acc_read_int (thrf, -1) : -1;
+      gboolean lim_w = thrf && acc_dev_file_root_writable (thrf);
       g_free (thrf);
       if (thr == 100 || thr <= 0)
         gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_full), TRUE);
@@ -1716,12 +1671,21 @@ refresh_battery (void)
           gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_bal),   FALSE);
           gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_life),  FALSE);
         }
+      if (f_lim_life)
+        {
+          gtk_widget_set_sensitive (f_lim_life, lim_w);
+          gtk_widget_set_sensitive (f_lim_bal,  lim_w);
+          gtk_widget_set_sensitive (f_lim_full, lim_w);
+        }
+      /* the kernel uses 0 for "no limit", which is a full charge */
+      int shown = thr == 0 ? 100 : thr;
       gtk_label_set_text (GTK_LABEL (f_bat_limit),
                           thr >= 0
-                          ? (g_snprintf (buf, sizeof buf, "%d%%", thr), buf)
+                          ? (g_snprintf (buf, sizeof buf, "%d%%", shown), buf)
                           : "—");
       gchar *polf = acc_dev_wmi_file ("charge_mode");
       int pol = polf ? acc_read_int (polf, -1) : -1;
+      gboolean pol_w = polf && acc_dev_file_root_writable (polf);
       g_free (polf);
       gtk_label_set_text (GTK_LABEL (f_bat_pol),
                           pol == 0 ? acc_tr (ACC_T_POL_STD)
@@ -1729,6 +1693,9 @@ refresh_battery (void)
                           : pol == 2 ? acc_tr (ACC_T_POL_MAX) : "—");
       if (f_pol_std)
         {
+          gtk_widget_set_sensitive (f_pol_std, pol_w);
+          gtk_widget_set_sensitive (f_pol_bal, pol_w);
+          gtk_widget_set_sensitive (f_pol_max, pol_w);
           gtk_check_button_set_active (GTK_CHECK_BUTTON (f_pol_std), pol == 0);
           gtk_check_button_set_active (GTK_CHECK_BUTTON (f_pol_bal), pol == 1);
           gtk_check_button_set_active (GTK_CHECK_BUTTON (f_pol_max), pol == 2);
@@ -2029,23 +1996,12 @@ refresh_display (void)
       if (d.backlight_max > 0 && d.backlight_now >= 0)
         {
           gdouble bl = d.backlight_now * 100.0 / d.backlight_max;
-          /* same 3 s hands-off rule as the dimming slider below; the
-           * Fn keys and GNOME's own slider move this one too */
+          /* 3 s hands-off after a user drag; the Fn keys and GNOME's
+           * own slider move this one too */
           if (g_get_monotonic_time () / 1000 - s_bl_touch >= 3000)
             gtk_range_set_value (GTK_RANGE (f_bl_slider), bl);
           g_snprintf (buf, sizeof buf, "%.0f%%", bl);
           gtk_label_set_text (GTK_LABEL (f_bl_pct), buf);
-        }
-      gdouble sbp = acc_brightness_get ();
-      if (sbp >= 0)
-        {
-          /* don't yank the slider while the user is dragging (3 s):
-           * gtk_range_set_value() emits value-changed, which the guard
-           * in dsp_cb would drop anyway, but the visual jump is ugly. */
-          if (g_get_monotonic_time () / 1000 - s_dsp_touch >= 3000)
-            gtk_range_set_value (GTK_RANGE (f_dsp_slider), sbp);
-          g_snprintf (buf, sizeof buf, "%.0f%%", sbp);
-          gtk_label_set_text (GTK_LABEL (f_dsp_pct), buf);
         }
     }
 
@@ -2203,7 +2159,6 @@ acc_page_teardown (void)
   acc_battery_center_teardown ();
   acc_gpu_center_teardown ();
   s_sync = FALSE;
-  s_dsp_touch = 0;
   f_bat_ring = NULL; f_perf_ring = NULL;
   f_bat_status = f_bat_whnow = f_bat_whf = f_bat_cyc = NULL;
   f_bat_health = NULL;
@@ -2218,7 +2173,7 @@ acc_page_teardown (void)
   s_gpu_jobs = 0;
   f_gpu_hybrid = f_gpu_ult = f_gpu_eco = NULL;
   f_gpu_eco_note = NULL;
-  f_dsp_res = f_dsp_slider = f_dsp_pct = NULL;
+  f_dsp_res = NULL;
   f_dsp_model = f_dsp_outputs = NULL;
   s_out_at = 0;
   f_bl_slider = f_bl_pct = NULL;

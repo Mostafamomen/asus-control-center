@@ -1,6 +1,7 @@
 /* ui/window.cpp - main window frame: header, sidebar, stack, refresh glue
  *
- * The product has exactly two primary sections:
+ * The product opens on Home, then has two primary sections:
+ *   Home     - read-only dashboard overview of this laptop
  *   Controls - every supported laptop setting
  *   Scans    - read-only detection, integration and capability results
  * Settings is a secondary page reached from the header menu, not a
@@ -10,6 +11,7 @@
  */
 #include "window.h"
 #include "controls.h"
+#include "home.h"
 #include "scans.h"
 #include "pages.h"
 #include "theme.h"
@@ -53,15 +55,19 @@ static GtkListBox *g_nav = NULL;
 static GtkApplication *g_app = NULL;
 static GtkCssProvider *g_theme = NULL;
 
-/* collapsible sidebar: closed = icon rail, open = icons + text */
-#define SIDE_OPEN_W   220
-#define SIDE_CLOSED_W  56
+/* collapsible sidebar: closed = icon rail, open = icons + text.
+ * The open width is a fixed request (225-250px band); the nav labels
+ * ellipsize and the scrolled nav never scrolls horizontally, so the
+ * listbox natural width cannot push the sidebar wider than this. */
+#define SIDE_OPEN_W   232
+#define SIDE_CLOSED_W  60
 static GtkWidget *g_side = NULL;        /* the sidebar box              */
 static GtkWidget *g_uchip = NULL;       /* bottom user row              */
 static GtkWidget *g_collapse_img = NULL;/* the toggle button's icon     */
 static GPtrArray *g_navlabels = NULL;   /* nav texts to hide            */
 static GPtrArray *g_navboxes = NULL;    /* nav rows to re-centre        */
 static gboolean   s_collapsed = FALSE;
+static gboolean   s_auto_collapsed = FALSE; /* narrow-window auto rail */
 /* the refresh is paused while the window is not mapped (hidden), except
  * for the first call of each window, which fills the widgets */
 static gboolean   s_refreshed = FALSE;
@@ -148,8 +154,32 @@ sidebar_toggle_cb (GtkButton *b, gpointer user)
 {
   (void) b;
   (void) user;
+  s_auto_collapsed = FALSE; /* manual choice wins over auto-collapse */
   sidebar_apply (!s_collapsed);
   sidebar_save_pref (s_collapsed);
+}
+
+/* Narrow windows get the icon rail automatically so the content keeps
+ * most of the width; widening the window reopens it. Hysteresis stops
+ * oscillation at the boundary, and a manual toggle clears the flag.
+ * Checked from the existing 2-second refresh tick: GTK4 widgets have
+ * no connectable "size-allocate" signal, and this adds no new timer. */
+static void
+sidebar_auto_check (void)
+{
+  gint w = gtk_widget_get_width (g_root);
+  if (w <= 0)
+    return;
+  if (w < 860 && !s_collapsed)
+    {
+      sidebar_apply (TRUE);
+      s_auto_collapsed = TRUE;
+    }
+  else if (w >= 940 && s_auto_collapsed)
+    {
+      sidebar_apply (FALSE);
+      s_auto_collapsed = FALSE;
+    }
 }
 
 static void
@@ -194,15 +224,16 @@ theme_cb (GtkButton *b, gpointer user)
   acc_ui_theme_toggle ();
 }
 
-/* Every old page id resolves to one of the two primary sections. The
- * Controls page then selects the matching group. */
+/* Every old page id resolves to Home, one of the two primary sections,
+ * or Settings. The Controls page then selects the matching group. */
 static const gchar *
 resolve_page (const gchar *page)
 {
   if (!page)
     return NULL;
+  if (g_strcmp0 (page, "home") == 0)
+    return "home";
   if (g_strcmp0 (page, "controls") == 0
-      || g_strcmp0 (page, "home") == 0
       || g_strcmp0 (page, "customization") == 0
       || g_strcmp0 (page, "battery") == 0
       || g_strcmp0 (page, "performance") == 0
@@ -268,6 +299,10 @@ acc_ui_nav_to (const gchar *page)
     return;
   if (g_strcmp0 (target, "controls") == 0)
     acc_controls_select (page);
+  if (g_strcmp0 (target, "scans") == 0)
+    acc_scans_select (g_strcmp0 (page, "diagnosis") == 0
+                      || g_strcmp0 (page, "systest") == 0
+                      ? "diagnostics" : "overview");
   if (g_stack)
     gtk_stack_set_visible_child_name (GTK_STACK (g_stack), target);
   nav_select (target);
@@ -341,9 +376,9 @@ mk_nav_row (const gchar *icon, AccStr txt, const gchar *page,
             const gchar *tab, gint indent, GtkWidget **out_arrow)
 {
   GtkWidget *row = gtk_list_box_row_new ();
-  GtkWidget *h = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10);
-  gtk_widget_set_margin_top (h, 4);
-  gtk_widget_set_margin_bottom (h, 4);
+  GtkWidget *h = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  gtk_widget_set_margin_top (h, 3);
+  gtk_widget_set_margin_bottom (h, 3);
   gtk_widget_set_margin_start (h, indent);
   gtk_widget_set_margin_end (h, 10);
   GtkWidget *img = gtk_image_new_from_icon_name (icon);
@@ -351,6 +386,10 @@ mk_nav_row (const gchar *icon, AccStr txt, const gchar *page,
   gtk_widget_set_valign (img, GTK_ALIGN_CENTER);
   GtkWidget *lab = gtk_label_new (acc_tr (txt));
   gtk_label_set_xalign (GTK_LABEL (lab), 0.0);
+  /* ellipsize + cap keeps the row natural width inside the fixed
+   * sidebar width, in Arabic as well as English */
+  gtk_label_set_ellipsize (GTK_LABEL (lab), PANGO_ELLIPSIZE_END);
+  gtk_label_set_max_width_chars (GTK_LABEL (lab), 26);
   gtk_widget_set_hexpand (lab, TRUE);
   gtk_widget_set_valign (lab, GTK_ALIGN_CENTER);
   gtk_box_append (GTK_BOX (h), img);
@@ -407,6 +446,8 @@ on_nav (GtkListBox *l2, GtkListBoxRow *row, gpointer stack)
   if (tab)
     acc_controls_select (tab);
   gtk_stack_set_visible_child_name (GTK_STACK (stack), p);
+  if (g_strcmp0 (p, "home") == 0)
+    acc_home_refresh ();
 }
 
 /* A click on the Controls parent expands or collapses its categories.
@@ -420,6 +461,7 @@ on_nav_activated (GtkListBox *l2, GtkListBoxRow *row, gpointer data)
     return;
   if (s_collapsed)
     {
+      s_auto_collapsed = FALSE;
       sidebar_apply (FALSE);
       sidebar_save_pref (FALSE);
       s_ctrl_open = TRUE;
@@ -534,7 +576,7 @@ acc_ui_boot (GtkApplication *app)
   GtkWidget *brand = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
   gtk_widget_set_valign (brand, GTK_ALIGN_CENTER);
   {
-    GtkWidget *mark = mc_brand_mark_new (36);
+    GtkWidget *mark = mc_brand_mark_new (30);
     gtk_box_append (GTK_BOX (brand), mark);
   }
   {
@@ -670,14 +712,17 @@ acc_ui_boot (GtkApplication *app)
   gtk_widget_add_css_class (side, "acside");
   g_side = side;
   gtk_widget_set_size_request (side, SIDE_OPEN_W, -1);
+  gtk_widget_set_hexpand (side, FALSE); /* fixed rail; stack takes the rest */
 
   GtkListBox *nav = GTK_LIST_BOX (gtk_list_box_new ());
   g_nav = nav;
   gtk_widget_add_css_class (GTK_WIDGET (nav), "acnav");
   gtk_list_box_set_selection_mode (nav, GTK_SELECTION_SINGLE);
-  /* Exactly two primary sections. Controls carries its six groups as a
-   * nested list underneath it; the rows only switch the Controls stack,
-   * so no page is ever rebuilt by navigating. */
+  /* Home first, then the two primary sections. Controls carries its
+   * groups as a nested list underneath it; the rows only switch stack
+   * children, so no page is ever rebuilt by navigating. */
+  gtk_list_box_append (nav, mk_nav_row ("go-home-symbolic", ACC_T_NAV_HOME,
+                                        "home", NULL, 10, NULL));
   g_ctrl_parent = mk_nav_row ("emblem-system-symbolic", ACC_T_NAV_CONTROLS,
                               "controls", NULL, 10, &g_ctrl_arrow);
   gtk_list_box_append (nav, g_ctrl_parent);
@@ -696,7 +741,7 @@ acc_ui_boot (GtkApplication *app)
     for (guint i = 0; i < G_N_ELEMENTS (groups); i++)
       {
         g_ctrl_rows[i] = mk_nav_row (groups[i].icon, groups[i].txt,
-                                     "controls", groups[i].tab, 34, NULL);
+                                     "controls", groups[i].tab, 28, NULL);
         gtk_list_box_append (nav, g_ctrl_rows[i]);
       }
   }
@@ -712,8 +757,10 @@ acc_ui_boot (GtkApplication *app)
   /* pages sit on a raised panel with a rounded corner (MyASUS 4 frame) */
   gtk_widget_add_css_class (stack, "pagepanel");
   gtk_widget_set_overflow (stack, GTK_OVERFLOW_HIDDEN);
+  gtk_stack_add_named (GTK_STACK (stack), acc_home_page (ui), "home");
   gtk_stack_add_named (GTK_STACK (stack), acc_controls_page (ui), "controls");
   gtk_stack_add_named (GTK_STACK (stack), acc_scans_page (ui), "scans");
+  gtk_stack_set_visible_child_name (GTK_STACK (stack), "home");
   /* secondary page, reachable from the header menu only */
   gtk_stack_add_named (GTK_STACK (stack), acc_page_settings (ui), "settings");
 
@@ -727,20 +774,24 @@ acc_ui_boot (GtkApplication *app)
     gtk_list_box_select_row (nav, first);
 
   GtkWidget *navscroll = gtk_scrolled_window_new ();
+  /* never let the listbox demand more than the fixed sidebar width */
+  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (navscroll),
+                                  GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
   gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (navscroll),
                                  GTK_WIDGET (nav));
   gtk_widget_set_vexpand (navscroll, TRUE);
+  gtk_widget_set_hexpand (navscroll, FALSE);
   gtk_box_append (GTK_BOX (side), navscroll);
 
   /* user chip (display-only) */
-  GtkWidget *uchip = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  GtkWidget *uchip = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 7);
   g_uchip = uchip;
   gtk_widget_add_css_class (uchip, "userchip");
-  gtk_widget_set_margin_start (uchip, 12);
-  gtk_widget_set_margin_end (uchip, 12);
-  gtk_widget_set_margin_bottom (uchip, 12);
+  gtk_widget_set_margin_start (uchip, 10);
+  gtk_widget_set_margin_end (uchip, 10);
+  gtk_widget_set_margin_bottom (uchip, 8);
   GtkWidget *uav = gtk_image_new_from_icon_name ("avatar-default-symbolic");
-  gtk_image_set_pixel_size (GTK_IMAGE (uav), 26);
+  gtk_image_set_pixel_size (GTK_IMAGE (uav), 22);
   gtk_widget_add_css_class (uav, "avring");
   gtk_widget_set_valign (uav, GTK_ALIGN_CENTER);
   GtkWidget *ulab = gtk_label_new (display_name ());
@@ -786,6 +837,7 @@ acc_ui_root (void)
 void
 acc_ui_destroy (void)
 {
+  acc_home_teardown ();
   acc_page_teardown ();
   acc_controls_teardown ();
   acc_scans_teardown ();
@@ -810,11 +862,13 @@ acc_ui_refresh (void)
 {
   if (!ui || !g_root)
     return;
+  sidebar_auto_check ();
   /* no point in reading hardware and repainting a hidden window */
   if (s_refreshed && !gtk_widget_get_mapped (g_root))
     return;
   ui->syncing = TRUE;
   acc_page_refresh (NULL);
+  acc_home_refresh ();
   ui->syncing = FALSE;
   s_refreshed = TRUE;
 }
