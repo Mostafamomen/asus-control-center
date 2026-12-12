@@ -31,6 +31,12 @@ gchar       *acc_dev_battery_file (const gchar *leaf);
 /* charge-limit file (end_threshold or stop_threshold) or NULL (free it) */
 gchar       *acc_dev_charge_limit_file (void);
 
+/* TRUE when the file's owner-write bit is set. This is the honest
+ * "root can write it" test for sysfs: access(W_OK) as the desktop user is
+ * always false, while root's CAP_DAC_OVERRIDE can open a 0444 attribute
+ * that has no store method. Read-only attributes are 0444. */
+gboolean     acc_dev_file_root_writable (const gchar *path);
+
 /* asus-armoury firmware attribute (kernel >= 6.17). Newer kernels moved the
  * writable ASUS settings here and left the old platform files read-only or
  * deprecated, which is why writes must prefer this path. NULL when absent. */

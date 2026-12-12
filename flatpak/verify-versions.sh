@@ -9,7 +9,7 @@ set -u
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$DIR" || exit 1
 
-EXPECTED="${1:-1.2.5}"
+EXPECTED="${1:-2.0.0}"
 fail () { echo "FAIL: $*" >&2; exit 1; }
 
 get () { # file, sed-expression
@@ -49,6 +49,7 @@ esac
 # The Flatpak carries its own application id and inherits the version from
 # the metainfo: check that the id is the lower-case one.
 appid=$(get flatpak/io.github.asuscontrolcenter.asuscraft.yml 's/^app-id:[[:space:]]*//p')
+[ -n "$appid" ] || fail "the Flatpak application id is missing"
 case "$appid" in
   *[!a-z0-9.-]*) fail "the Flatpak application id '$appid' must be lower case" ;;
 esac

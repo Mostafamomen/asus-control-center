@@ -135,24 +135,32 @@ hwmon_read_uncached (HwInfo *o)
  * values, while the several callers inside one tick share one walk. */
 static HwInfo  s_cache;
 static gint64  s_cache_at = 0;
+static GMutex  s_lock;
 #define HWMON_TTL_US (500 * 1000)
 
 void
 hwmon_invalidate (void)
 {
+  g_mutex_lock (&s_lock);
   s_cache_at = 0;
+  g_mutex_unlock (&s_lock);
 }
 
 void
 hwmon_read (HwInfo *o)
 {
+  /* mutex-guarded like battery_read: the diagnostics worker reads
+   * hwmon from its own thread while the UI refresh reads it too */
+  g_mutex_lock (&s_lock);
   gint64 now = g_get_monotonic_time ();
   if (s_cache_at && now - s_cache_at < HWMON_TTL_US)
     {
       *o = s_cache;
+      g_mutex_unlock (&s_lock);
       return;
     }
   hwmon_read_uncached (&s_cache);
-  s_cache_at = now;
+  s_cache_at = g_get_monotonic_time ();
   *o = s_cache;
+  g_mutex_unlock (&s_lock);
 }

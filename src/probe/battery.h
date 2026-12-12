@@ -17,7 +17,7 @@ typedef struct
   gint cycle_count;     /* -1 unknown        */
   gint power_watts_x10; /* power_now uW /1e8 (1 decimal) */
   gboolean has_threshold;      /* charge_control_end_threshold exists */
-  gint threshold;              /* current limit % (0 if unsupported) */
+  gint threshold;              /* limit %; 0 = no limit, -1 = unknown */
   gchar status[32];
 
   /* 2.0 additions: every field is read from sysfs or left unknown */

@@ -4,7 +4,9 @@
 #include "devs.h"
 #include "probe.h"
 
+#include <glib/gstdio.h>
 #include <stdlib.h>
+#include <sys/stat.h>
 
 /* new-style ASUS firmware attributes (kernel >= 6.17) */
 #define ARMOURY "/sys/class/firmware-attributes/asus-armoury/attributes"
@@ -64,6 +66,8 @@ static gchar *s_wmi = NULL;      /* cached ASUS WMI directory  */
 static gboolean s_wmi_done = FALSE;
 static gchar *s_kbd = NULL;      /* cached kbd LED file        */
 static gboolean s_kbd_done = FALSE;
+/* discovery statics are also reached from the diagnostics worker */
+static GMutex s_disc_lock;
 
 /* first directory under base whose "type" file says Battery and that has a
  * readable capacity — same selection the EC makes on 1- and 2-battery units */
@@ -113,12 +117,15 @@ find_battery (void)
 const gchar *
 acc_dev_battery_dir (void)
 {
+  g_mutex_lock (&s_disc_lock);
   if (!s_bat_done)
     {
       s_bat = find_battery ();
       s_bat_done = TRUE;
     }
-  return s_bat;
+  const gchar *d = s_bat;
+  g_mutex_unlock (&s_disc_lock);
+  return d;
 }
 
 const gchar *
@@ -135,6 +142,17 @@ acc_dev_battery_file (const gchar *leaf)
   if (!d || !leaf)
     return NULL;
   return g_build_filename (d, leaf, NULL);
+}
+
+gboolean
+acc_dev_file_root_writable (const gchar *path)
+{
+  if (!path || !*path)
+    return FALSE;
+  GStatBuf st;
+  if (g_stat (path, &st) != 0)
+    return FALSE;
+  return (st.st_mode & S_IWUSR) != 0;
 }
 
 gchar *
@@ -207,12 +225,15 @@ find_wmi (void)
 const gchar *
 acc_dev_wmi_dir (void)
 {
+  g_mutex_lock (&s_disc_lock);
   if (!s_wmi_done)
     {
       s_wmi = find_wmi ();
       s_wmi_done = TRUE;
     }
-  return s_wmi;
+  const gchar *d = s_wmi;
+  g_mutex_unlock (&s_disc_lock);
+  return d;
 }
 
 gchar *
@@ -241,8 +262,13 @@ acc_dev_wmi_file (const gchar *leaf)
 gchar *
 acc_dev_kbd_led_file (void)
 {
+  g_mutex_lock (&s_disc_lock);
   if (s_kbd_done)
-    return s_kbd ? g_strdup (s_kbd) : NULL;
+    {
+      gchar *r = s_kbd ? g_strdup (s_kbd) : NULL;
+      g_mutex_unlock (&s_disc_lock);
+      return r;
+    }
   s_kbd_done = TRUE;
 
   GDir *d = g_dir_open ("/sys/class/leds", 0, NULL);
@@ -264,5 +290,9 @@ acc_dev_kbd_led_file (void)
         }
       g_dir_close (d);
     }
-  return s_kbd ? g_strdup (s_kbd) : NULL;
+  {
+    gchar *r = s_kbd ? g_strdup (s_kbd) : NULL;
+    g_mutex_unlock (&s_disc_lock);
+    return r;
+  }
 }

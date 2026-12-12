@@ -25,16 +25,27 @@ pci_attr (const gchar *dev, const gchar *leaf)
   return v;
 }
 
+static GMutex s_vendor_lock;
+
 AccGpuVendor
 gpu_vendor (void)
 {
+  g_mutex_lock (&s_vendor_lock);
   if (s_vendor_done)
-    return s_vendor;
+    {
+      AccGpuVendor v = s_vendor;
+      g_mutex_unlock (&s_vendor_lock);
+      return v;
+    }
   s_vendor_done = TRUE;
 
   GDir *d = g_dir_open ("/sys/bus/pci/devices", 0, NULL);
   if (!d)
-    return s_vendor;
+    {
+      AccGpuVendor v = s_vendor;
+      g_mutex_unlock (&s_vendor_lock);
+      return v;
+    }
 
   gboolean nv = FALSE, amd = FALSE, intel = FALSE;
   const gchar *n;
@@ -65,7 +76,11 @@ gpu_vendor (void)
            : amd ? ACC_GPU_AMD
            : intel ? ACC_GPU_INTEL
            : ACC_GPU_UNKNOWN;
-  return s_vendor;
+  {
+    AccGpuVendor v = s_vendor;
+    g_mutex_unlock (&s_vendor_lock);
+    return v;
+  }
 }
 
 const gchar *
@@ -348,17 +363,20 @@ gpu_read_uncached (GpuInfo *o)
 
 static GpuInfo s_gpu_cache;
 static gint64  s_gpu_stamp = 0;
+static GMutex  s_gpu_lock;
 
 gboolean
 gpu_peek (GpuInfo *o)
 {
   if (!o)
     return FALSE;
+  g_mutex_lock (&s_gpu_lock);
   gint64 now = g_get_monotonic_time ();
-  if (s_gpu_stamp == 0 || now - s_gpu_stamp >= SMI_CACHE_US)
-    return FALSE;
-  *o = s_gpu_cache;
-  return TRUE;
+  gboolean fresh = s_gpu_stamp != 0 && now - s_gpu_stamp < SMI_CACHE_US;
+  if (fresh)
+    *o = s_gpu_cache;
+  g_mutex_unlock (&s_gpu_lock);
+  return fresh;
 }
 
 void
@@ -367,14 +385,25 @@ gpu_read (GpuInfo *o)
   if (!o)
     return;
 
+  /* Double-checked cache: the fill spawns nvidia-smi, so the lock is
+   * not held across it. Two racing fills may both probe once; the
+   * stored snapshot is still written and copied under the lock. */
+  g_mutex_lock (&s_gpu_lock);
   gint64 now = g_get_monotonic_time ();
   if (s_gpu_stamp != 0 && now - s_gpu_stamp < SMI_CACHE_US)
     {
       *o = s_gpu_cache;
+      g_mutex_unlock (&s_gpu_lock);
       return;
     }
+  g_mutex_unlock (&s_gpu_lock);
 
-  gpu_read_uncached (&s_gpu_cache);
-  s_gpu_stamp = now;
+  GpuInfo tmp;
+  gpu_read_uncached (&tmp);
+
+  g_mutex_lock (&s_gpu_lock);
+  s_gpu_cache = tmp;
+  s_gpu_stamp = g_get_monotonic_time ();
   *o = s_gpu_cache;
+  g_mutex_unlock (&s_gpu_lock);
 }

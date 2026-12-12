@@ -110,7 +110,8 @@ helper's whitelist in the agent **and** in the helper itself.
 
 The exit code is the helper's own: `0` ok, `2` a value that is not allowed,
 `3` the modules are in use, `4` the firmware refused it, `5` the MUX write
-was not confirmed, `127` the authorization was dismissed.
+was not confirmed, `126` the authorization was dismissed and `127` the
+authorization was not completed.
 
 ### `CheckAdmin() → (i exit_code)`
 
@@ -203,5 +204,6 @@ every id, every argument rule, and the argv that each command builds.
 | the agent is not installed | the app uses its local path and says the feature is unavailable |
 | the agent does not know a command | the app runs it locally instead |
 | the helper is not installed on the host | `SetHardware` returns exit `1` and the message "the ASUSCraft helper is not installed on this host" |
-| the authorization was dismissed | `SetHardware` returns exit `127` |
+| the authorization was dismissed | `SetHardware` returns exit `126` |
+| authorization was not completed | `SetHardware` returns exit `127` |
 | the polkit dialog is never answered | the call is cut off after 120 seconds |

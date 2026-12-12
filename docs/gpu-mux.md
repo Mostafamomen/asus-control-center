@@ -112,7 +112,7 @@ supergfxctl's README on `AsusMuxDgpu`:
 
 1. **Helper first** — `pkexec acc-helper set-gpu-mux <0|1>` writes
    `asus-armoury/…/gpu_mux_mode/current_value`, then **reads it back**.
-   Exit `4` = firmware refused, `127` = polkit prompt dismissed.
+   Exit `4` = firmware refused, `126`/`127` = polkit authorization not completed.
 2. **Queue second** — if the write is refused and the laptop is on AC, the
    request goes to asusd, which defers it to shutdown (section 3–4).
 3. **Never assume** — after either path the page re-reads the live value,

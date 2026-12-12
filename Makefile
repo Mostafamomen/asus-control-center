@@ -31,7 +31,7 @@ SRCS = src/main.cpp \
        src/control/commands.cpp src/control/agent.cpp src/control/hostcmd.cpp \
        src/control/sbp_local.cpp src/control/nlsettings.cpp \
        src/user/user.cpp \
-       src/ui/window.cpp src/ui/controls.cpp src/ui/scans.cpp \
+       src/ui/window.cpp src/ui/controls.cpp src/ui/scans.cpp src/ui/home.cpp \
        src/ui/monitor.cpp src/ui/battery_center.cpp src/ui/gpu_center.cpp \
        src/ui/apps_page.cpp src/ui/device_page.cpp \
        src/ui/theme.cpp src/ui/ring.cpp src/ui/pages.cpp src/ui/sysdiag.cpp \
@@ -50,6 +50,7 @@ launcher-bin:
 test: $(BIN)
 	./$(BIN) --check
 	bash -n data/acc-helper
+	bash tests/helper-sandbox.sh
 	./$(BIN) --self-test
 
 install: $(BIN)

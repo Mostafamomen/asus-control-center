@@ -13,6 +13,7 @@
 #define HELPER "/usr/libexec/asus-control-center/acc-helper"
 
 static int s_last_exit = 0;   /* exit status of the last helper run */
+static gchar *s_last_err = NULL; /* why the last run failed (may be NULL) */
 
 /* The agent advertises what it can do in GetInfo. A connected agent that
  * does not advertise "hardware" cannot reach the helper, so it must not be
@@ -57,11 +58,38 @@ acc_ctl_helper_stale (void)
   return stale;
 }
 
+const gchar *
+acc_ctl_exit_reason (int code)
+{
+  switch (code)
+    {
+    case 0:    return NULL;
+    case 1:    return "the helper is not installed or the setting is read-only";
+    case 2:    return "the value is not allowed";
+    case 3:    return "the kernel module is in use";
+    case 4:    return "the firmware refused the value";
+    case 5:    return "the write was not confirmed";
+    case 126:  return "authorization was dismissed";
+    case 127:  return "authorization was not completed";
+    default:   return "the helper failed";
+    }
+}
+
+static void
+set_last_error (const gchar *msg)
+{
+  g_free (s_last_err);
+  s_last_err = g_strdup (msg ? msg : "the helper failed");
+}
+
 gboolean
 acc_ctl_run (const gchar *action, const gchar *arg, gchar **err)
 {
   if (err)
     *err = NULL;
+  g_free (s_last_err);
+  s_last_err = NULL;
+  s_last_exit = -1;
 
   /* Validate action and value against the helper's whitelist before
    * touching anything privileged. The same list lives in
@@ -71,8 +99,10 @@ acc_ctl_run (const gchar *action, const gchar *arg, gchar **err)
       || !arg || !*arg
       || !acc_command_helper_value_ok (action, arg))
     {
+      s_last_exit = 2;
+      set_last_error ("invalid action or argument");
       if (err)
-        *err = g_strdup ("invalid action or argument");
+        *err = g_strdup (s_last_err);
       return FALSE;
     }
 
@@ -80,17 +110,25 @@ acc_ctl_run (const gchar *action, const gchar *arg, gchar **err)
    * the agent serves (a Flatpak cannot see /usr/libexec itself). */
   if (!acc_ctl_available () && !acc_host_agent_ready ())
     {
+      set_last_error ("helper not installed");
       if (err)
-        *err = g_strdup ("helper not installed");
+        *err = g_strdup (s_last_err);
       return FALSE;
     }
 
   gint code = -1;
   AccHostHow how = ACC_HOST_UNAVAILABLE;
-  gboolean ok = acc_host_set_hardware (action, arg, &code, &how, err);
+  gchar *e = NULL;
+  gboolean ok = acc_host_set_hardware (action, arg, &code, &how, &e);
   /* remember how it ended: helper exit codes carry the reason
-   * (3 = modules in use), pkexec returns 127 when auth is dismissed */
+   * (3 = modules in use); pkexec uses 126 for a dismissed dialog and
+   * 127 when authorization was not obtained */
   s_last_exit = code;
+  if (!ok)
+    set_last_error (e && *e ? e : acc_ctl_exit_reason (code));
+  if (err)
+    *err = g_strdup (s_last_err);
+  g_free (e);
   return ok;
 }
 
@@ -98,6 +136,12 @@ int
 acc_ctl_last_exit (void)
 {
   return s_last_exit;
+}
+
+const gchar *
+acc_ctl_last_error (void)
+{
+  return s_last_err ? s_last_err : "";
 }
 
 gboolean

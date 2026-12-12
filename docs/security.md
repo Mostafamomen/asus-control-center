@@ -24,16 +24,20 @@ literal**. A wrong value exits 2 without touching anything. Accepted today:
 | Action | Accepted values | Target |
 |---|---|---|
 | `set-charge` | `60` / `80` / `100` | `BAT0/charge_control_end_threshold` |
-| `set-charge-mode` | `0` / `1` / `2` | `asus-nb-wmi/charge_mode` |
+| `set-charge-mode` | `0` / `1` / `2` | writable `asus-armoury/charge_mode`, legacy `asus-nb-wmi` as fallback |
 | `set-perf` | `quiet` / `balanced` / `performance` | `acpi/platform_profile` |
 | `set-gpu-mux` | `0` / `1` | `asus-armoury/gpu_mux_mode`, legacy `asus-nb-wmi` as fallback |
 | `set-kbd` | `0`–`3` | keyboard LED level |
 
 No variables reach a shell command line; nothing is concatenated into
 commands; no eval. Exit codes report *why* an action failed: `0` ok,
-`2` disallowed value, `3` reserved (was: NVIDIA modules busy), `4`
-firmware refused the value. The GUI maps these to exact translated
-toasts via `acc_ctl_last_exit()` (`127` = polkit prompt dismissed).
+`1` disallowed action or no writable interface, `2` disallowed value,
+`3` reserved (was: NVIDIA modules busy), `4` firmware refused the value.
+The GUI maps these to exact translated toasts via `acc_ctl_last_exit()`
+(`126` = polkit prompt dismissed, `127` = authorization not completed).
+A read-only sysfs attribute is never
+attempted: the helper checks the owner-write bit first, because root can
+open a `0444` sysfs file but the kernel still refuses the write.
 The old `set-gpu-nvidia` verb (unload/reload the NVIDIA driver) was
 removed: unloading a driver is not a GPU mode, and no UI path uses it
 any more. The app only *reads* `/proc/modules` to show "Loaded".

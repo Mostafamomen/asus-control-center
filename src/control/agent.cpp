@@ -23,6 +23,8 @@ static gchar       *s_version = NULL;
 static gchar       *s_caps = NULL;
 static gchar       *s_desktop = NULL;
 static gchar       *s_err = NULL;
+/* Guards s_proxy/s_state/s_probed and all shared strings above. */
+static GMutex       s_lock;
 
 gboolean
 acc_agent_sandboxed (void)
@@ -31,6 +33,46 @@ acc_agent_sandboxed (void)
   return id && *id;
 }
 
+/* Copy-returning variants are safe from any thread: the shared strings are
+ * replaced under s_lock, so callers get an immutable private copy. */
+gchar *
+acc_agent_version_copy (void)
+{
+  g_mutex_lock (&s_lock);
+  gchar *v = g_strdup (s_version ? s_version : "");
+  g_mutex_unlock (&s_lock);
+  return v;
+}
+
+gchar *
+acc_agent_capabilities_copy (void)
+{
+  g_mutex_lock (&s_lock);
+  gchar *v = g_strdup (s_caps ? s_caps : "");
+  g_mutex_unlock (&s_lock);
+  return v;
+}
+
+gchar *
+acc_agent_desktop_copy (void)
+{
+  g_mutex_lock (&s_lock);
+  gchar *v = g_strdup (s_desktop ? s_desktop : "");
+  g_mutex_unlock (&s_lock);
+  return v;
+}
+
+gchar *
+acc_agent_last_error_copy (void)
+{
+  g_mutex_lock (&s_lock);
+  gchar *v = g_strdup (s_err ? s_err : "");
+  g_mutex_unlock (&s_lock);
+  return v;
+}
+
+/* Compatibility getters: kept for existing callers but only safe on the
+ * UI thread; new code should use the *_copy() variants above. */
 const gchar *
 acc_agent_version (void)
 {
@@ -97,12 +139,23 @@ drop_proxy (void)
     }
 }
 
-AccAgentState
-acc_agent_state (void)
+/* Hand out a private reference. The caller performs the D-Bus call with
+ * it and releases it via g_autoptr, so acc_agent_reset() may drop the
+ * global reference at any time without invalidating an active call. */
+static GDBusProxy *
+take_proxy (void)
 {
-  if (s_probed)
-    return s_state;
+  g_mutex_lock (&s_lock);
+  GDBusProxy *p = build_proxy ();
+  if (p)
+    g_object_ref (p);
+  g_mutex_unlock (&s_lock);
+  return p;
+}
 
+static AccAgentState
+agent_probe (void)
+{
   s_probed = TRUE;
   s_state = ACC_AGENT_ABSENT;
 
@@ -169,7 +222,7 @@ acc_agent_state (void)
     }
 
   /* 3. it is there: ask it who it is */
-  GDBusProxy *proxy = build_proxy ();
+  g_autoptr(GDBusProxy) proxy = take_proxy ();
   if (!proxy)
     {
       s_state = ACC_AGENT_ABSENT;
@@ -209,12 +262,25 @@ acc_agent_state (void)
   return s_state;
 }
 
+AccAgentState
+acc_agent_state (void)
+{
+  g_mutex_lock (&s_lock);
+  if (!s_probed)
+    agent_probe ();
+  AccAgentState st = s_state;
+  g_mutex_unlock (&s_lock);
+  return st;
+}
+
 void
 acc_agent_reset (void)
 {
+  g_mutex_lock (&s_lock);
   drop_proxy ();
   s_probed = FALSE;
   s_state = ACC_AGENT_ABSENT;
+  g_mutex_unlock (&s_lock);
 }
 
 /* ------------------------------------------------------------- the calls */
@@ -233,7 +299,7 @@ acc_agent_run (AccCommand id, const gchar *arg,
   if (acc_agent_state () != ACC_AGENT_CONNECTED)
     return FALSE;
 
-  GDBusProxy *proxy = build_proxy ();
+  g_autoptr(GDBusProxy) proxy = take_proxy ();
   if (!proxy)
     return FALSE;
 
@@ -286,7 +352,7 @@ acc_agent_set_hardware (const gchar *action, const gchar *value,
   if (acc_agent_state () != ACC_AGENT_CONNECTED)
     return FALSE;
 
-  GDBusProxy *proxy = build_proxy ();
+  g_autoptr(GDBusProxy) proxy = take_proxy ();
   if (!proxy)
     return FALSE;
 
@@ -323,7 +389,7 @@ acc_agent_check_admin (gint *exit_code)
   if (acc_agent_state () != ACC_AGENT_CONNECTED)
     return FALSE;
 
-  GDBusProxy *proxy = build_proxy ();
+  g_autoptr(GDBusProxy) proxy = take_proxy ();
   if (!proxy)
     return FALSE;
 
@@ -355,7 +421,7 @@ acc_agent_softbrightness (const gchar *op, gchar **result, gchar **err)
   if (acc_agent_state () != ACC_AGENT_CONNECTED)
     return FALSE;
 
-  GDBusProxy *proxy = build_proxy ();
+  g_autoptr(GDBusProxy) proxy = take_proxy ();
   if (!proxy)
     return FALSE;
 
@@ -394,7 +460,7 @@ acc_agent_nightlight_get (gchar **text, gchar **err)
   if (acc_agent_state () != ACC_AGENT_CONNECTED)
     return FALSE;
 
-  GDBusProxy *proxy = build_proxy ();
+  g_autoptr(GDBusProxy) proxy = take_proxy ();
   if (!proxy)
     return FALSE;
 
@@ -426,7 +492,7 @@ acc_agent_nightlight_set (const gchar *key, const gchar *value, gchar **err)
   if (acc_agent_state () != ACC_AGENT_CONNECTED)
     return FALSE;
 
-  GDBusProxy *proxy = build_proxy ();
+  g_autoptr(GDBusProxy) proxy = take_proxy ();
   if (!proxy)
     return FALSE;
 
@@ -462,7 +528,7 @@ acc_agent_brightness_get (gchar **value, gchar **err)
   if (acc_agent_state () != ACC_AGENT_CONNECTED)
     return FALSE;
 
-  GDBusProxy *proxy = build_proxy ();
+  g_autoptr(GDBusProxy) proxy = take_proxy ();
   if (!proxy)
     return FALSE;
 
@@ -494,7 +560,7 @@ acc_agent_brightness_set (const gchar *value, gchar **err)
   if (acc_agent_state () != ACC_AGENT_CONNECTED)
     return FALSE;
 
-  GDBusProxy *proxy = build_proxy ();
+  g_autoptr(GDBusProxy) proxy = take_proxy ();
   if (!proxy)
     return FALSE;
 
@@ -530,7 +596,7 @@ acc_agent_touchpad_get (gchar **state, gchar **err)
   if (acc_agent_state () != ACC_AGENT_CONNECTED)
     return FALSE;
 
-  GDBusProxy *proxy = build_proxy ();
+  g_autoptr(GDBusProxy) proxy = take_proxy ();
   if (!proxy)
     return FALSE;
 
@@ -562,7 +628,7 @@ acc_agent_touchpad_set (const gchar *state, gchar **err)
   if (acc_agent_state () != ACC_AGENT_CONNECTED)
     return FALSE;
 
-  GDBusProxy *proxy = build_proxy ();
+  g_autoptr(GDBusProxy) proxy = take_proxy ();
   if (!proxy)
     return FALSE;
 

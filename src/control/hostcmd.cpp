@@ -105,9 +105,11 @@ helper_local (const gchar *action, const gchar *value,
 
   const gchar *argv[] = { PKEXEC, HELPER, action, value, NULL };
   GError *e = NULL;
-  GSubprocessLauncher *l = g_subprocess_launcher_new (G_SUBPROCESS_FLAGS_NONE);
-  GSubprocess *p = g_subprocess_launcher_spawnv (l, argv, &e);
-  g_object_unref (l);
+  GSubprocess *p = g_subprocess_newv
+    (argv,
+     (GSubprocessFlags) (G_SUBPROCESS_FLAGS_STDOUT_PIPE
+                         | G_SUBPROCESS_FLAGS_STDERR_PIPE),
+     &e);
 
   if (!p)
     {
@@ -119,15 +121,33 @@ helper_local (const gchar *action, const gchar *value,
       return FALSE;
     }
 
-  gboolean ok = g_subprocess_wait_check (p, NULL, &e);
-  /* remember how it ended: helper exit codes carry the reason
-   * (3 = modules in use), pkexec returns 127 when auth is dismissed */
-  gint code = g_subprocess_get_exit_status (p) & 0xff;
+  /* Capture the helper's own stderr: it names a read-only attribute or a
+   * firmware refusal, which the app otherwise loses. pkexec's "Not
+   * authorized" message arrives here too (exit 127). */
+  gchar *out = NULL, *er = NULL;
+  gboolean communicated = g_subprocess_communicate_utf8
+    (p, NULL, NULL, &out, &er, &e);
+
+  gint code = -1;
+  if (g_subprocess_get_if_exited (p))
+    code = g_subprocess_get_exit_status (p) & 0xff;
+  else if (g_subprocess_get_if_signaled (p))
+    code = 128 + g_subprocess_get_term_sig (p);
   if (exit_code)
     *exit_code = code;
+
+  gboolean ok = communicated && code == 0;
   if (!ok && err)
-    *err = g_strdup (e ? e->message
-                       : "authorization denied or action failed");
+    {
+      if (er && *er)
+        *err = g_strdup (g_strstrip (er));
+      else if (!communicated)
+        *err = g_strdup (e ? e->message : "could not run the helper");
+      /* otherwise leave NULL: acc_ctl_run() names the exit code */
+    }
+
+  g_free (out);
+  g_free (er);
   g_clear_error (&e);
   g_object_unref (p);
   return ok;
@@ -162,15 +182,26 @@ acc_host_set_hardware (const gchar *action, const gchar *value,
       gchar *aerr = NULL;
       if (acc_agent_set_hardware (action, value, &code, &aerr))
         {
-          if (exit_code)
-            *exit_code = code;
-          if (err)
-            *err = aerr;
-          else
-            g_free (aerr);
-          if (how)
-            *how = ACC_HOST_AGENT;
-          return code == 0;
+          /* An agent whose feature catalogue does not (yet) verify this
+           * whitelisted request answers exit 2 without running anything.
+           * The shared whitelist above has already accepted the request,
+           * so a native build falls back to its own helper instead of
+           * reporting the agent's refusal as the operation's result.
+           * A sandbox has no local helper and keeps the agent's answer. */
+          gboolean local_ok = g_file_test (PKEXEC, G_FILE_TEST_IS_EXECUTABLE)
+            && g_file_test (HELPER, G_FILE_TEST_IS_EXECUTABLE);
+          if (!(code == 2 && local_ok))
+            {
+              if (exit_code)
+                *exit_code = code;
+              if (err)
+                *err = aerr;
+              else
+                g_free (aerr);
+              if (how)
+                *how = ACC_HOST_AGENT;
+              return code == 0;
+            }
         }
       g_free (aerr);
     }

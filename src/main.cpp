@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <adwaita.h>
+#include <glib/gstdio.h>
 #include <locale.h>
 #include <string.h>
 #include <sys/utsname.h>
@@ -12,6 +13,7 @@
 #include "user/user.h"
 #include "control/backlight.h"
 #include "control/brightness.h"
+#include "control/ctl.h"
 #include "control/asusd.h"
 #include "control/gfx.h"
 #include "control/muxreq.h"
@@ -25,6 +27,7 @@
 #include "probe/devs.h"
 #include "probe/gpudev.h"
 #include "probe/battery.h"
+#include "probe/cpuinfo.h"
 #include "probe/dmi.h"
 #include "probe/hwmon.h"
 #include "probe/gpu.h"
@@ -256,7 +259,9 @@ self_test (void)
       s = b.cycle_count >= 0 ? g_strdup_printf ("%d", b.cycle_count) : NULL;
       r_field ("Cycles", s);
       g_free (s);
-      s = b.threshold > 0 ? g_strdup_printf ("%d%%", b.threshold) : NULL;
+      s = (b.has_threshold && b.threshold >= 0)
+        ? g_strdup_printf ("%d%%", b.threshold > 0 ? b.threshold : 100)
+        : NULL;
       r_field ("Charge limit", s);
       g_free (s);
     }
@@ -328,14 +333,18 @@ self_test (void)
   }
   {
     gchar *f = acc_dev_charge_limit_file ();
-    r_cap (f != NULL, "Charge limit",
-           f ? "60 / 80 / 100 % via polkit helper" : "not exposed");
+    gboolean w = f && acc_dev_file_root_writable (f);
+    r_cap (w, "Charge limit",
+           w ? "60 / 80 / 100 % via polkit helper"
+             : f ? "read-only on this firmware" : "not exposed");
     g_free (f);
   }
   {
     gchar *f = acc_dev_wmi_file ("charge_mode");
-    r_cap (f != NULL, "Charging policy",
-           f ? "standard / balanced / max lifespan" : "not exposed");
+    gboolean w = f && acc_dev_file_root_writable (f);
+    r_cap (w, "Charging policy",
+           w ? "standard / balanced / max lifespan"
+             : f ? "read-only on this firmware" : "not exposed");
     g_free (f);
   }
   {
@@ -486,6 +495,41 @@ expect (gboolean ok, const gchar *what)
     s_fail++;
 }
 
+/* Concurrent probe readers: the diagnostics worker and the UI refresh
+ * read the same cached probes from different threads. Hammer the cache
+ * copy paths from several threads and check nothing tears. */
+typedef struct { gint bad; } ProbeRaceOut;
+
+static gpointer
+probe_race_worker (gpointer data)
+{
+  ProbeRaceOut *o = (ProbeRaceOut *) data;
+  for (int i = 0; i < 40; i++)
+    {
+      BatInfo b;
+      memset (&b, 0, sizeof b);
+      battery_read (&b);
+      if (b.ok && (b.capacity < -1 || b.capacity > 100))
+        o->bad++;
+      if (b.has_threshold && (b.threshold < -1 || b.threshold > 100))
+        o->bad++;
+      HwInfo hw;
+      memset (&hw, 0, sizeof hw);
+      hwmon_read (&hw);
+      if (hw.t_cpu != hw.t_cpu || hw.t_nvme != hw.t_nvme) /* NaN */
+        o->bad++;
+      CpuInfo c;
+      memset (&c, 0, sizeof c);
+      cpuinfo_read (&c);
+      if (c.logical < 0 || c.cores < 0)
+        o->bad++;
+      GpuInfo g;
+      if (gpu_peek (&g) && g.util_pct < -1)
+        o->bad++;
+    }
+  return NULL;
+}
+
 static int
 unit_checks (void)
 {
@@ -580,6 +624,79 @@ unit_checks (void)
           "55 is not an allowed charge limit");
   expect (!acc_command_helper_value_ok ("set-kbd", "9"),
           "9 is not an allowed keyboard level");
+
+  g_print ("sysfs write capability\n");
+  {
+    gchar *dir = g_dir_make_tmp ("acc-check-XXXXXX", NULL);
+    expect (dir != NULL, "a temporary directory can be created");
+    if (dir)
+      {
+        gchar *w = g_build_filename (dir, "writable", NULL);
+        gchar *r = g_build_filename (dir, "readonly", NULL);
+        expect (g_file_set_contents (w, "80\n", -1, NULL),
+                "a writable test file can be written");
+        expect (g_file_set_contents (r, "0\n", -1, NULL),
+                "a read-only test file can be written once");
+        expect (g_chmod (w, 0644) == 0, "the writable file is 0644");
+        expect (g_chmod (r, 0444) == 0, "the read-only file is 0444");
+        expect (acc_dev_file_root_writable (w),
+                "a 0644 attribute is writable by root");
+        expect (!acc_dev_file_root_writable (r),
+                "a 0444 attribute is not writable by root");
+        expect (!acc_dev_file_root_writable (NULL),
+                "a NULL path is not writable");
+        expect (!acc_dev_file_root_writable ("/no/such/attribute"),
+                "a missing path is not writable");
+        g_unlink (w);
+        g_unlink (r);
+        g_free (w);
+        g_free (r);
+        g_rmdir (dir);
+        g_free (dir);
+      }
+  }
+
+  g_print ("helper failure reasons\n");
+  expect (acc_ctl_exit_reason (0) == NULL,
+          "success has no failure reason");
+  expect (g_strcmp0 (acc_ctl_exit_reason (4),
+                     "the firmware refused the value") == 0,
+          "exit 4 names a firmware refusal");
+  expect (g_strcmp0 (acc_ctl_exit_reason (126),
+                     "authorization was dismissed") == 0,
+          "exit 126 names a dismissed polkit prompt");
+  expect (g_strcmp0 (acc_ctl_exit_reason (127),
+                     "authorization was not completed") == 0,
+          "exit 127 names an uncompleted authorization");
+  expect (g_strcmp0 (acc_ctl_exit_reason (1),
+                     "the helper is not installed or the setting is read-only") == 0,
+          "exit 1 names a missing or read-only interface");
+  expect (acc_ctl_last_error ()[0] == '\0',
+          "no error is reported before the first write");
+
+  g_print ("concurrent probe readers\n");
+  {
+    enum { NTHREADS = 4 };
+    ProbeRaceOut outs[NTHREADS];
+    GThread *ths[NTHREADS];
+    gboolean spawned = TRUE;
+    for (int i = 0; i < NTHREADS; i++)
+      {
+        outs[i].bad = 0;
+        ths[i] = g_thread_new ("probe-race", probe_race_worker, &outs[i]);
+        if (!ths[i])
+          spawned = FALSE;
+      }
+    int bad = 0;
+    for (int i = 0; i < NTHREADS; i++)
+      {
+        if (ths[i])
+          g_thread_join (ths[i]);
+        bad += outs[i].bad;
+      }
+    expect (spawned, "probe race threads spawned");
+    expect (bad == 0, "concurrent probe reads stay consistent");
+  }
 
   g_print ("the touchpad backend\n");
   expect (acc_touchpad_available ()

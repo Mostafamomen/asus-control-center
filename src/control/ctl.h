@@ -38,8 +38,16 @@ gboolean acc_ctl_set_kbd         (int level);  /* 0..3 */
 gboolean acc_ctl_nvidia_loaded (void);
 
 /* exit status of the last helper/pkexec run:
- * 0 ok · 3 modules in use · 127 auth dismissed · other generic failure */
+ * 0 ok · 3 modules in use · 126 auth dismissed · 127 auth not completed */
 int acc_ctl_last_exit (void);
+
+/* Human-readable reason for the last failed acc_ctl_run(): the helper's or
+ * pkexec's stderr when there is one, otherwise a description of the exit
+ * code. "" before the first write. Valid until the next acc_ctl_run(). */
+const gchar *acc_ctl_last_error (void);
+
+/* Static description of a helper/pkexec exit code; NULL for success. */
+const gchar *acc_ctl_exit_reason (int code);
 
 G_END_DECLS
 #endif

@@ -27,6 +27,14 @@ AccAgentState acc_agent_state (void);
 /* Forget the cached state so the next call probes again. */
 void          acc_agent_reset (void);
 
+/* Thread-safe copy-returning getters (caller frees with g_free()). */
+gchar        *acc_agent_version_copy (void);
+gchar        *acc_agent_capabilities_copy (void);
+gchar        *acc_agent_desktop_copy (void);
+gchar        *acc_agent_last_error_copy (void);
+
+/* Compatibility getters: main-thread use only. New code should use the
+ * copy-returning variants above. */
 const gchar  *acc_agent_version (void);
 const gchar  *acc_agent_capabilities (void);
 const gchar  *acc_agent_desktop (void);

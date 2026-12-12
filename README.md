@@ -207,8 +207,8 @@ Reports from more laptops are the most useful contribution. Please open a [compa
 
 ### Making a release
 
-1. Bump the version in `Makefile`, `packaging/rpm/asus-control-center.spec` (with a `%changelog` entry), `debian/changelog` and the `<releases>` list in `data/io.github.asuscontrolcenter.AsusControlCenter.metainfo.xml`.
-2. Commit, then tag and push: `git tag v0.4.0 && git push origin main v0.4.0`.
+1. Bump the version in `Makefile`, `packaging/rpm/asus-control-center.spec` and `packaging/rpm/asuscraft-agent.spec` (with a `%changelog` entry in each), `debian/changelog` and the `<releases>` list in `data/io.github.asuscontrolcenter.AsusControlCenter.metainfo.xml`. `flatpak/verify-versions.sh` checks that they all agree.
+2. Commit, then tag and push: `git tag v2.0.0 && git push origin refactor/2.0 v2.0.0`.
 3. GitHub Actions builds the Fedora, EL 10 and Ubuntu packages and attaches them, with checksums, to the release for that tag.
 
 ## Credits and license

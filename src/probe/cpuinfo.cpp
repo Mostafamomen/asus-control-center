@@ -111,23 +111,31 @@ cpuinfo_read_uncached (CpuInfo *o)
  * ask for it in one tick. 500 ms keeps every 2 s refresh fresh. */
 static CpuInfo s_cache;
 static gint64  s_cache_at = 0;
+static GMutex  s_lock;
 
 void
 cpuinfo_invalidate (void)
 {
+  g_mutex_lock (&s_lock);
   s_cache_at = 0;
+  g_mutex_unlock (&s_lock);
 }
 
 void
 cpuinfo_read (CpuInfo *o)
 {
+  /* mutex-guarded: protects the cache and the topology statics in
+   * cpuinfo_read_uncached against concurrent readers */
+  g_mutex_lock (&s_lock);
   gint64 now = g_get_monotonic_time ();
   if (s_cache_at && now - s_cache_at < 500 * 1000)
     {
       *o = s_cache;
+      g_mutex_unlock (&s_lock);
       return;
     }
   cpuinfo_read_uncached (&s_cache);
-  s_cache_at = now;
+  s_cache_at = g_get_monotonic_time ();
   *o = s_cache;
+  g_mutex_unlock (&s_lock);
 }

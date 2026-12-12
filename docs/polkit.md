@@ -84,7 +84,8 @@ procedure is in §6.
 | `3` | the kernel modules are in use — log out and try again |
 | `4` | the firmware refused the value (read-back did not match) |
 | `5` | the GPU MUX write went through but the firmware did not confirm it |
-| `127` | the authorization was dismissed (pkexec) |
+| `126` | the authorization dialog was dismissed (pkexec) |
+| `127` | authorization was not completed (pkexec) |
 
 The app shows these to the user; `3` and `5` in particular have their own
 explanations in the interface.

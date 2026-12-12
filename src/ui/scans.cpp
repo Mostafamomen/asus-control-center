@@ -90,7 +90,6 @@ static GPtrArray  *s_data = NULL;
 static GString    *s_report = NULL;
 
 static GtkWidget *s_overview_scroll = NULL;
-static GtkWidget *s_diag_placeholder = NULL;
 
 static const gchar *const s_tab_pages[2] = { "overview", "diagnostics" };
 
@@ -1189,6 +1188,19 @@ select_tab (const gchar *page)
   return TRUE;
 }
 
+gboolean
+acc_scans_select (const gchar *page)
+{
+  if (!select_tab (page))
+    return FALSE;
+  for (guint i = 0; i < G_N_ELEMENTS (s_tabs); i++)
+    if (s_tabs[i])
+      gtk_toggle_button_set_active
+        (GTK_TOGGLE_BUTTON (s_tabs[i]),
+         g_strcmp0 (s_tab_pages[i], page) == 0);
+  return TRUE;
+}
+
 static void
 tab_cb (GtkToggleButton *b, gpointer data)
 {
@@ -1280,9 +1292,9 @@ acc_scans_page (AccUI *u)
   gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroll), body);
   gtk_stack_add_named (GTK_STACK (stack), scroll, "overview");
 
-  /* ------------- diagnostics tab: built lazily ------------- */
-  s_diag_placeholder = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_stack_add_named (GTK_STACK (stack), s_diag_placeholder, "diagnostics");
+  /* The diagnostics tab is not registered here: select_tab() adds it under
+   * the "diagnostics" name the first time the tab is opened. Registering a
+   * placeholder too would duplicate the stack child name. */
   gtk_stack_set_visible_child_name (GTK_STACK (stack), "overview");
 
   GtkToggleButton *g = NULL;
@@ -1312,7 +1324,6 @@ acc_scans_teardown (void)
   s_export = NULL;
   s_stack = NULL;
   s_overview_scroll = NULL;
-  s_diag_placeholder = NULL;
   s_tabs[0] = s_tabs[1] = NULL;
   if (s_data)
     {

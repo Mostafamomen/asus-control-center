@@ -143,10 +143,12 @@ battery_read_uncached (BatInfo *o)
   /* the file name differs between kernel generations: both are accepted */
   gchar *tp = acc_dev_charge_limit_file ();
   o->has_threshold = tp != NULL;
-  o->threshold = 0;
+  o->threshold = -1;
   if (tp)
     {
-      o->threshold = acc_read_int (tp, 0);
+      /* -1 when unreadable: 0 is a real value (no limit), never a
+       * fallback that would fabricate a 100% limit */
+      o->threshold = acc_read_int (tp, -1);
       g_free (tp);
     }
 
@@ -163,27 +165,35 @@ battery_read_uncached (BatInfo *o)
 }
 
 /* Several pages ask for the battery in one refresh; a 500 ms cache keeps
- * that to one sysfs walk. acc_page_refresh() invalidates it per tick. */
+ * that to one sysfs walk. acc_page_refresh() invalidates it per tick.
+ * The diagnostics worker reads from its own thread, so the cache is
+ * mutex-guarded: check, fill and copy are one critical section. */
 static BatInfo s_cache;
 static gint64  s_cache_at = 0;
+static GMutex  s_lock;
 #define BATTERY_TTL_US (500 * 1000)
 
 void
 battery_invalidate (void)
 {
+  g_mutex_lock (&s_lock);
   s_cache_at = 0;
+  g_mutex_unlock (&s_lock);
 }
 
 void
 battery_read (BatInfo *o)
 {
+  g_mutex_lock (&s_lock);
   gint64 now = g_get_monotonic_time ();
   if (s_cache_at && now - s_cache_at < BATTERY_TTL_US)
     {
       *o = s_cache;
+      g_mutex_unlock (&s_lock);
       return;
     }
   battery_read_uncached (&s_cache);
-  s_cache_at = now;
+  s_cache_at = g_get_monotonic_time ();
   *o = s_cache;
+  g_mutex_unlock (&s_lock);
 }

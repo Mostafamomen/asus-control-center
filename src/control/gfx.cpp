@@ -203,6 +203,9 @@ acc_gfx_state (AccGfxState *out)
 
   if (out->pm == ACC_DGPU_PM_ACTIVE)
     {
+      /* holders cache is shared with the diagnostics worker thread */
+      static GMutex holders_lock;
+      g_mutex_lock (&holders_lock);
       gint64 now = g_get_monotonic_time ();
       if (!s_holders_at || now - s_holders_at >= HOLDERS_US)
         {
@@ -210,6 +213,7 @@ acc_gfx_state (AccGfxState *out)
           s_holders_at = now;
         }
       g_strlcpy (out->holders, s_holders, sizeof out->holders);
+      g_mutex_unlock (&holders_lock);
     }
   return out->dgpu_present;
 }

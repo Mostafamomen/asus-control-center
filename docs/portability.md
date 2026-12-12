@@ -57,16 +57,19 @@ start-up instead of talking to an ASUS driver:
    | Battery units | `energy_*` (µWh) or `charge_*` × `voltage_*` (µAh × µV) |
 
 3. **Capability gating in the UI.** A control is enabled only when its interface
-   exists: MUX radios need `gpu_mux_mode`, charge cards need a charge-limit file,
-   profile cards need `platform_profile_choices`, kbd cards need a kbd LED.
-   Unsupported controls are shown disabled with an honest note, or not at all.
+   exists *and is writable*: MUX radios need a writable `gpu_mux_mode`, charge
+   cards need a writable charge-limit file, policy cards need a writable
+   `charge_mode`, profile cards need `platform_profile_choices`, kbd cards need
+   a kbd LED. Unsupported controls are shown disabled with an honest note, or
+   not at all.
 4. **The writable interface wins.** Since kernel 6.17 ASUS moved these settings
    to the `asus-armoury` firmware-attribute class. The old platform files may
    still exist but are read-only (`charge_mode` is `-r--r--r--` on Fedora 44,
    kernel 7.2) or a deprecated alias, so writing to them looked successful while
    the firmware never changed. `acc_dev_armoury_file()` returns the armoury
    `current_value` path when it exists, and both the app and the helper prefer
-   it; the legacy path is only a fallback for older kernels.
+   a *writable* armoury copy; a read-only one is skipped rather than attempted.
+   The legacy path is only a fallback for older kernels.
 5. **Writes are verified.** The helper reads the attribute back after writing
    and exits `4` when the firmware refused the value; the app then says so
    instead of silently snapping the control back. `pending_reboot` is shown as

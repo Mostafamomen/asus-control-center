@@ -284,7 +284,10 @@ screen_fail_cb (GtkButton *b, gpointer unused)
 static void
 screen_win_destroyed (GtkWidget *win, gpointer unused)
 {
-  (void) win; (void) unused;
+  (void) unused;
+  /* a stale window from before a rebuild must not clobber a new one */
+  if (sd_screen_win != win)
+    return;
   sd_screen_win = NULL;
   sd_screen_area = NULL;
   sd_screen_hint = NULL;
@@ -409,7 +412,9 @@ kbd_key_press_cb (GtkEventControllerKey *ctl,
 static void
 kbd_win_destroyed (GtkWidget *win, gpointer unused)
 {
-  (void) win; (void) unused;
+  (void) unused;
+  if (sd_kbd_diag != win)
+    return;
   sd_kbd_diag = NULL;
   sd_kbd_grid = NULL;
 }
@@ -942,6 +947,10 @@ static GtkWidget *hc_run_btn, *hc_bar, *hc_stamp, *hc_summary;
 static guint      hc_gen;
 static gboolean   hc_busy;
 static int        hc_status[HC_COUNT];
+/* last completed run, kept for the Home dashboard card */
+static gchar     *hc_last_summary = NULL;
+static gchar     *hc_last_stamp = NULL;
+static gboolean   hc_done_once = FALSE;
 
 typedef struct {
   guint gen;
@@ -992,6 +1001,7 @@ hc_apply (gpointer data)
       else
         {
           hc_busy = FALSE;
+          hc_done_once = TRUE;
           if (hc_bar) gtk_widget_set_visible (hc_bar, FALSE);
           if (hc_run_btn)
             {
@@ -1005,6 +1015,8 @@ hc_apply (gpointer data)
               gchar *t = g_date_time_format (now, "%Y-%m-%d %H:%M");
               gchar *s = g_strdup_printf ("%s %s", T ("Last scan:", "آخر فحص:"), t);
               gtk_label_set_text (GTK_LABEL (hc_stamp), s);
+              g_free (hc_last_stamp);
+              hc_last_stamp = g_strdup (t);
               g_free (s); g_free (t); g_date_time_unref (now);
             }
           if (hc_summary)
@@ -1016,6 +1028,8 @@ hc_apply (gpointer data)
                    "%d سليمة، %d تحتاج انتباهًا، %d تحذيرات، %d غير متاحة"),
                 n[0], n[1], n[2], n[3]);
               gtk_label_set_text (GTK_LABEL (hc_summary), s);
+              g_free (hc_last_summary);
+              hc_last_summary = g_strdup (s);
               g_free (s);
             }
         }
@@ -1338,6 +1352,37 @@ hc_run (void)
   g_thread_unref (g_thread_new ("pc-health", hc_worker, GUINT_TO_POINTER (hc_gen)));
 }
 
+void
+acc_sysdiag_run (void)
+{
+  hc_run ();
+}
+
+AccDiagState
+acc_sysdiag_state (void)
+{
+  if (hc_busy)
+    return ACC_DIAG_RUNNING;
+  if (!hc_done_once)
+    return ACC_DIAG_NONE;
+  for (int i = 0; i < HC_COUNT; i++)
+    if (hc_status[i] == HC_WARN || hc_status[i] == HC_ATTN)
+      return ACC_DIAG_ATTN;
+  return ACC_DIAG_OK;
+}
+
+const gchar *
+acc_sysdiag_last_summary (void)
+{
+  return hc_last_summary ? hc_last_summary : "";
+}
+
+const gchar *
+acc_sysdiag_last_stamp (void)
+{
+  return hc_last_stamp ? hc_last_stamp : "";
+}
+
 static void
 hc_run_cb (GtkButton *b, gpointer d)
 {
@@ -1452,6 +1497,10 @@ hc_teardown (void)
   for (int i = 0; i < HC_COUNT; i++)
     hc_val[i] = hc_pill[i] = hc_expl[i] = hc_btn[i] = NULL;
   hc_run_btn = hc_bar = hc_stamp = hc_summary = NULL;
+  g_free (hc_last_summary);
+  g_free (hc_last_stamp);
+  hc_last_summary = hc_last_stamp = NULL;
+  hc_done_once = FALSE;
 }
 
 #undef T
@@ -1602,7 +1651,16 @@ acc_sysdiag_teardown (void)
   sd_fans_val   = sd_fans_pill   = NULL;
   sd_svc_val    = sd_svc_pill    = NULL;
   sd_report     = NULL;
+  /* close still-open test windows instead of orphaning them; their
+   * destroy handlers are identity-guarded against clobbering a
+   * window created by the rebuilt page */
+  if (sd_screen_win)
+    gtk_window_close (GTK_WINDOW (sd_screen_win));
+  if (sd_kbd_diag)
+    gtk_window_close (GTK_WINDOW (sd_kbd_diag));
   sd_screen_win = NULL;
+  sd_screen_area = NULL;
+  sd_screen_hint = NULL;
   sd_kbd_diag   = NULL;
   sd_kbd_grid   = NULL;
   if (sd_report_text)

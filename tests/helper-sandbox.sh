@@ -1,0 +1,156 @@
+#!/bin/bash
+# tests/helper-sandbox.sh - exercise data/acc-helper against a virtual sysfs
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Nothing here touches the real /sys. The helper is copied with every /sys
+# path rewritten to a fresh temporary tree, so the whitelist, discovery and
+# read-back logic can be tested without root or hardware.
+
+set -eu
+
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+root=$(mktemp -d "${TMPDIR:-/tmp}/acc-helper-test.XXXXXX")
+trap 'rm -rf "$root"' EXIT
+
+helper="$root/acc-helper"
+sed "s#/sys#$root/sys#g" "$here/../data/acc-helper" > "$helper"
+chmod 0755 "$helper"
+
+BAT="$root/sys/class/power_supply/BAT0"
+THR="$BAT/charge_control_end_threshold"
+WMI="$root/sys/devices/platform/asus-nb-wmi"
+POL="$WMI/charge_mode"
+ARM="$root/sys/class/firmware-attributes/asus-armoury/attributes/charge_mode/current_value"
+
+pass=0
+fail=0
+code=0
+
+ok()  { pass=$((pass + 1)); printf 'ok   %s\n' "$1"; }
+bad() { fail=$((fail + 1)); printf 'FAIL %s\n' "$1"; }
+
+run_helper() {
+  if "$helper" "$@" >"$root/out" 2>"$root/err"; then
+    code=0
+  else
+    code=$?
+  fi
+}
+
+expect_code() {
+  if [ "$3" -eq "$2" ]; then
+    ok "$1"
+  else
+    bad "$1 (expected $2, got $3)"
+  fi
+}
+
+expect_value() {
+  local got
+  got=$(cat "$3" 2>/dev/null || true)
+  if [ "$got" = "$2" ]; then
+    ok "$1"
+  else
+    bad "$1 (expected '$2', got '$got')"
+  fi
+}
+
+expect_contains() {
+  if grep -qF -- "$2" "$3"; then
+    ok "$1"
+  else
+    bad "$1 (reason: $(cat "$3" 2>/dev/null || true))"
+  fi
+}
+
+reset() {
+  rm -rf "$root/sys"
+  mkdir -p "$BAT" "$WMI"
+  printf 'Battery\n' > "$BAT/type"
+  printf '50\n' > "$BAT/capacity"
+  printf '100\n' > "$THR"
+  chmod 0644 "$THR"
+  printf '0\n' > "$POL"
+  chmod 0644 "$POL"
+}
+
+printf 'helper sandbox: %s\n' "$helper"
+
+# 1. the supported threshold write
+reset
+run_helper set-charge 80
+expect_code "set-charge 80 succeeds" 0 "$code"
+expect_value "set-charge 80 keeps the value" 80 "$THR"
+
+# 2. a value outside the whitelist is refused before any write
+reset
+run_helper set-charge 55
+expect_code "set-charge 55 is refused" 2 "$code"
+expect_value "the refused value did not change the file" 100 "$THR"
+
+# 3. a missing battery is reported as unavailable
+reset
+rm -rf "$BAT"
+run_helper set-charge 80
+expect_code "a missing battery is refused" 1 "$code"
+expect_contains "the missing battery reason is named" \
+                "no writable charge-limit file" "$root/err"
+
+# 4. a 0444 charge-limit attribute is not attempted
+reset
+chmod 0444 "$THR"
+run_helper set-charge 80
+expect_code "a read-only charge limit is refused" 1 "$code"
+expect_contains "the read-only charge limit reason is named" \
+                "no writable charge-limit file" "$root/err"
+expect_value "the read-only charge limit is untouched" 100 "$THR"
+
+# 5. both charge_mode files read-only: the helper says so instead of writing
+reset
+mkdir -p "$(dirname "$ARM")"
+printf '0\n' > "$ARM"
+chmod 0444 "$ARM"
+chmod 0444 "$POL"
+run_helper set-charge-mode 1
+expect_code "a read-only charge_mode is refused" 1 "$code"
+expect_contains "the read-only charge_mode reason is named" \
+                "charge_mode read-only" "$root/err"
+expect_value "the read-only armoury value is untouched" 0 "$ARM"
+expect_value "the read-only legacy value is untouched" 0 "$POL"
+
+# 6. a read-only armoury attribute must not hide a writable legacy file
+reset
+mkdir -p "$(dirname "$ARM")"
+printf '0\n' > "$ARM"
+chmod 0444 "$ARM"
+run_helper set-charge-mode 1
+expect_code "a writable legacy charge_mode is used" 0 "$code"
+expect_value "the legacy charge_mode received the value" 1 "$POL"
+expect_value "the read-only armoury value stayed untouched" 0 "$ARM"
+
+# 7. a writable armoury attribute wins over the legacy file
+reset
+mkdir -p "$(dirname "$ARM")"
+printf '0\n' > "$ARM"
+chmod 0644 "$ARM"
+run_helper set-charge-mode 2
+expect_code "a writable armoury charge_mode succeeds" 0 "$code"
+expect_value "the armoury charge_mode received the value" 2 "$ARM"
+expect_value "the legacy charge_mode stayed untouched" 0 "$POL"
+
+# 8. the action and value tables still refuse everything else
+reset
+run_helper set-nope 0
+expect_code "an unknown action is refused" 1 "$code"
+run_helper set-charge-mode 3
+expect_code "an unknown charge mode is refused" 2 "$code"
+
+# 9. argument count is still validated
+reset
+run_helper
+expect_code "no arguments are refused" 1 "$code"
+run_helper set-charge 80 extra
+expect_code "three arguments are refused" 1 "$code"
+
+printf '\n%d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]
