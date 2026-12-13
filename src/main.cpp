@@ -876,6 +876,39 @@ main (int argc, char **argv)
       return acc_user_selftest () ? 0 : 1;
     }
 
+  /* --page <name> and --screenshot <dir> are developer conveniences for
+   * scripts and the documentation images. Consumed here so GtkApplication
+   * never sees them as unknown options or files to open. */
+  {
+    int keep = 1;
+    for (int i = 1; i < argc; i++)
+      {
+        if (strcmp (argv[i], "--page") == 0 && i + 1 < argc)
+          {
+            acc_ui_set_start_page (argv[++i]);
+            continue;
+          }
+        if (g_str_has_prefix (argv[i], "--page="))
+          {
+            acc_ui_set_start_page (argv[i] + 7);
+            continue;
+          }
+        if (strcmp (argv[i], "--screenshot") == 0 && i + 1 < argc)
+          {
+            acc_ui_set_screenshot_dir (argv[++i]);
+            continue;
+          }
+        if (g_str_has_prefix (argv[i], "--screenshot="))
+          {
+            acc_ui_set_screenshot_dir (argv[i] + 13);
+            continue;
+          }
+        argv[keep++] = argv[i];
+      }
+    argv[keep] = NULL;
+    argc = keep;
+  }
+
   /* arabic is the default language of the project */
 #ifdef ACC_LANG_AR
   acc_i18n_set (ACC_LANG_AR);
@@ -893,6 +926,8 @@ main (int argc, char **argv)
   g_signal_connect (app, "shutdown", G_CALLBACK (on_shutdown), NULL);
 
   int status = g_application_run (G_APPLICATION (app), argc, argv);
+  if (acc_ui_screenshot_failed ())
+    status = 1;
   g_object_unref (app);
   return status;
 }

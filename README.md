@@ -48,13 +48,19 @@ detailed diagnostic checks from earlier releases live in the second Scans tab.
 
 | Light | Dark |
 |---|---|
+| ![Home](docs/screenshots/light/home.png) | ![Home, dark](docs/screenshots/dark/home.png) |
 | ![Battery](docs/screenshots/light/battery.png) | ![Battery, dark](docs/screenshots/dark/battery.png) |
-| ![GPU](docs/screenshots/light/gpu.png) | ![GPU, dark](docs/screenshots/dark/gpu.png) |
+| ![Graphics](docs/screenshots/light/gpu.png) | ![Graphics, dark](docs/screenshots/dark/gpu.png) |
 | ![Performance](docs/screenshots/light/performance.png) | ![Performance, dark](docs/screenshots/dark/performance.png) |
 | ![Display](docs/screenshots/light/display.png) | ![Display, dark](docs/screenshots/dark/display.png) |
+| ![System information](docs/screenshots/light/system.png) | ![System information, dark](docs/screenshots/dark/system.png) |
+| ![Scans](docs/screenshots/light/support.png) | ![Scans, dark](docs/screenshots/dark/support.png) |
+| ![Diagnostics](docs/screenshots/light/diagnostics.png) | ![Diagnostics, dark](docs/screenshots/dark/diagnostics.png) |
+| ![Settings](docs/screenshots/light/settings.png) | ![Settings, dark](docs/screenshots/dark/settings.png) |
 
-These screenshots are from the 1.x page layout; the controls themselves are
-the same and now live under Controls.
+Every image is rendered from the 1.2.8 sources with
+`asus-control-center --screenshot <dir>`, on a headless display, so the
+documentation never shows an older interface.
 
 ## Install
 

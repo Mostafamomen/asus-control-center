@@ -46,6 +46,35 @@ lifecycle). No hardware is touched.
 .TP
 .B \-\-version
 Print the version and exit.
+.TP
+.BI \-\-screenshot " DIR"
+Render the documentation pages (home, battery, graphics, performance,
+display, system, scans, diagnostics and settings) to PNG files in
+.IR DIR ,
+using the current light or dark preference, then exit. It is meant for a
+headless display (for example Broadway) and for regenerating
+.BR docs/screenshots ;
+the window is not shown to a person.
+.TP
+.BI \-\-page " PAGE"
+Open the window on one section instead of the home page.
+.I PAGE
+is one of
+.BR home ,
+.BR controls ,
+.BR battery ,
+.BR performance ,
+.BR gpu ,
+.BR display ,
+.BR keyboard ,
+.BR touchpad ,
+.BR apps ,
+.BR device ,
+.BR scans ,
+.BR diagnosis
+or
+.BR settings .
+It is applied after a successful sign-in as well.
 .SH ENVIRONMENT
 .TP
 .B ACC_DEBUG

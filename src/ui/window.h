@@ -23,6 +23,9 @@ void        acc_ui_refresh (void);               /* read probes -> widgets */
 void        acc_ui_destroy (void);               /* close window (lang swap) */
 void        acc_ui_toast (const gchar *msg);     /* transient notice */
 void        acc_ui_nav_to (const gchar *page);   /* change stack page */
+void        acc_ui_set_start_page (const gchar *page); /* --page, applied after boot */
+void        acc_ui_set_screenshot_dir (const gchar *dir); /* --screenshot */
+gboolean    acc_ui_screenshot_failed (void);
 GtkWidget  *acc_ui_root (void);
 const gchar *acc_status_tr (const gchar *hw_status); /* Charging->شحن … */
 void        acc_ui_lang_toggle (void);               /* EN ع switch   */

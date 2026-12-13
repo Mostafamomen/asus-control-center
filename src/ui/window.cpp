@@ -24,11 +24,12 @@
 #include "../user/user.h"
 
 #include <adwaita.h>
+#include <glib/gstdio.h>
 #include <string.h>
 
 /* set by the Makefile from VERSION */
 #ifndef ACC_VERSION
-#define ACC_VERSION "1.2.7"
+#define ACC_VERSION "1.2.8"
 #endif
 
 #define APP_ID "io.github.asuscontrolcenter.AsusControlCenter"
@@ -291,6 +292,34 @@ nav_select (const gchar *page)
     gtk_list_box_select_row (g_nav, fallback);
 }
 
+/* --page: remember the requested section until the UI exists. */
+static gchar *s_start_page = NULL;
+
+/* --screenshot: render the documentation pages to PNG after boot, then
+ * quit. Only used on a headless display (Broadway) by the docs tooling. */
+static gchar   *s_shot_dir = NULL;
+static gboolean s_shot_failed = FALSE;
+
+void
+acc_ui_set_screenshot_dir (const gchar *dir)
+{
+  g_free (s_shot_dir);
+  s_shot_dir = g_strdup (dir);
+}
+
+gboolean
+acc_ui_screenshot_failed (void)
+{
+  return s_shot_failed;
+}
+
+void
+acc_ui_set_start_page (const gchar *page)
+{
+  g_free (s_start_page);
+  s_start_page = g_strdup (page);
+}
+
 void
 acc_ui_nav_to (const gchar *page)
 {
@@ -536,6 +565,119 @@ settings_cb (GtkButton *b, gpointer user)
   (void) b;
   (void) user;
   acc_ui_nav_to ("settings");
+}
+
+/* ---------------------------------------------------- screenshot mode -- */
+
+/* Drain pending main-context work for a while: layout, probes and the
+ * async jobs of a page all settle without a visible window. */
+static void
+pump_context (guint ms)
+{
+  gint64 end = g_get_monotonic_time () + (gint64) ms * 1000;
+  do
+    {
+      while (g_main_context_iteration (NULL, FALSE))
+        ;
+      g_usleep (10 * 1000);
+    }
+  while (g_get_monotonic_time () < end);
+}
+
+/* Render one widget to a PNG through the software (cairo) renderer. */
+static gboolean
+render_widget_png (GtkWidget *w, const gchar *path)
+{
+  gint width = gtk_widget_get_width (w);
+  gint height = gtk_widget_get_height (w);
+  if (width <= 0 || height <= 0)
+    {
+      g_printerr ("screenshot %s: the widget has no size\n", path);
+      return FALSE;
+    }
+
+  GtkWidgetPaintable *paintable =
+    GTK_WIDGET_PAINTABLE (gtk_widget_paintable_new (w));
+  GtkSnapshot *snapshot = gtk_snapshot_new ();
+  gdk_paintable_snapshot (GDK_PAINTABLE (paintable), snapshot,
+                          width, height);
+  GskRenderNode *node = gtk_snapshot_free_to_node (snapshot);
+  if (!node)
+    {
+      g_printerr ("screenshot %s: nothing to render\n", path);
+      g_object_unref (paintable);
+      return FALSE;
+    }
+
+  GError *err = NULL;
+  gboolean ok = FALSE;
+  GskRenderer *renderer = gsk_cairo_renderer_new ();
+  if (gsk_renderer_realize (renderer, NULL, &err))
+    {
+      graphene_rect_t viewport = GRAPHENE_RECT_INIT (0.0f, 0.0f,
+                                                     (float) width,
+                                                     (float) height);
+      GdkTexture *tex = gsk_renderer_render_texture (renderer, node,
+                                                    &viewport);
+      if (tex)
+        {
+          ok = gdk_texture_save_to_png (tex, path);
+          g_object_unref (tex);
+        }
+      gsk_renderer_unrealize (renderer);
+    }
+  if (!ok)
+    g_printerr ("screenshot %s failed%s%s\n", path,
+                err ? ": " : "", err ? err->message : "");
+  g_clear_error (&err);
+  g_object_unref (renderer);
+  gsk_render_node_unref (node);
+  g_object_unref (paintable);
+  return ok;
+}
+
+/* The documentation set: one PNG per section, in whichever skin the
+ * saved preference selects. */
+static void
+capture_pages (const gchar *dir)
+{
+  static const struct { const gchar *page; const gchar *name; } shots[] = {
+    { "home",        "home"        },
+    { "battery",     "battery"     },
+    { "gpu",         "gpu"         },
+    { "performance", "performance" },
+    { "display",     "display"     },
+    { "device",      "system"      },
+    { "scans",       "support"     },
+    { "diagnosis",   "diagnostics" },
+    { "settings",    "settings"    },
+  };
+
+  if (g_mkdir_with_parents (dir, 0755) != 0)
+    {
+      g_printerr ("screenshot: cannot create %s\n", dir);
+      s_shot_failed = TRUE;
+      return;
+    }
+
+  for (gsize i = 0; i < G_N_ELEMENTS (shots); i++)
+    {
+      acc_ui_nav_to (shots[i].page);
+      acc_ui_refresh ();
+      gtk_widget_queue_draw (g_root);
+      pump_context (1200);
+      gchar *path = g_strdup_printf ("%s/%s.png", dir, shots[i].name);
+      /* the first page is captured while the window is still mapping:
+       * one more frame is enough, and a retry costs nothing */
+      if (!render_widget_png (g_root, path))
+        {
+          gtk_widget_queue_draw (g_root);
+          pump_context (1000);
+          if (!render_widget_png (g_root, path))
+            s_shot_failed = TRUE;
+        }
+      g_free (path);
+    }
 }
 
 void
@@ -825,7 +967,26 @@ acc_ui_boot (GtkApplication *app)
   /* every widget exists now: apply the saved sidebar state once */
   sidebar_apply (s_collapsed);
 
+  /* --page: open on a specific section (also after a sign-in, because
+   * acc_ui_boot() runs again then). Applied once: a later theme or
+   * language rebuild must not yank the user back to it. */
+  if (s_start_page)
+    {
+      gchar *page = g_steal_pointer (&s_start_page);
+      acc_ui_nav_to (page);
+      g_free (page);
+    }
+
   acc_ui_refresh ();
+
+  /* --screenshot: render the documentation set offscreen and quit. The
+   * window is never shown to a person (the caller runs on a headless
+   * Broadway display). */
+  if (s_shot_dir)
+    {
+      capture_pages (s_shot_dir);
+      g_application_quit (G_APPLICATION (g_app));
+    }
 }
 
 GtkWidget *
