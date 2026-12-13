@@ -224,7 +224,7 @@ static const gchar *const EN[] = {
   "Host agent",
   "Connected",
   "Not installed",
-  "Not answering",
+  "Not available",
   "Check again",
   "The host agent gives this build access to the laptop's hardware and to "
   "your desktop session. The app works without it, but some controls stay "
@@ -508,7 +508,7 @@ static const gchar *const AR[] = {
   "وكيل المضيف",
   "متصل",
   "غير مثبّت",
-  "لا يستجيب",
+  "غير متاح",
   "تحقّق مجدداً",
   "يمنح وكيل المضيف هذه النسخة وصولاً إلى عتاد الجهاز وجلسة سطح المكتب. "
   "يعمل التطبيق بدونه، لكن بعض عناصر التحكم تبقى غير متاحة.",

@@ -2119,6 +2119,11 @@ refresh_settings (void)
       else
         text = g_strdup (acc_tr (ACC_T_AGENT_NO));
       gtk_label_set_text (GTK_LABEL (f_agent), text);
+      /* why it is not connected: not installed, incompatible, timed out */
+      const gchar *why = acc_agent_last_error ();
+      gtk_widget_set_tooltip_text (f_agent,
+                                  st != ACC_AGENT_CONNECTED && why && *why
+                                  ? why : NULL);
       g_free (text);
     }
 
