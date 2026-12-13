@@ -72,10 +72,10 @@ mc_page (GtkWidget *child)
   gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (sc),
                                   GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
   GtkWidget *wrap = gtk_box_new (GTK_ORIENTATION_VERTICAL, 14);
-  gtk_widget_set_margin_top (wrap, 14);
-  gtk_widget_set_margin_bottom (wrap, 20);
-  gtk_widget_set_margin_start (wrap, 20);
-  gtk_widget_set_margin_end (wrap, 20);
+  gtk_widget_set_margin_top (wrap, 16);
+  gtk_widget_set_margin_bottom (wrap, 28);
+  gtk_widget_set_margin_start (wrap, 24);
+  gtk_widget_set_margin_end (wrap, 24);
   gtk_box_append (GTK_BOX (wrap), child);
   gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (sc), wrap);
   return sc;

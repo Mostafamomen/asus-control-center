@@ -1,753 +1,568 @@
 /* ==========================================================================
-   ACC theme (light) - MyASUS 4 look for GTK4 / libadwaita
+   ASUSCraft 1.2.8 - light skin
    --------------------------------------------------------------------------
-   Layout   Windows 11 style shell, as in MyASUS 4: one light-grey chrome
-            (title bar + navigation rail on the same colour, no dividers),
-            the pages sit on a raised panel with a rounded top-left corner,
-            raised cards with 8 px corners and hairline borders,
-            pill-shaped blue buttons.
-   Type     Segoe UI (the face MyASUS renders with on Windows), falling
-            back to Inter / Noto Sans / Cantarell on Linux. Regular body,
-            semibold (600) titles - no heavy 800 weights.
-   Palette  chrome #F3F3F3   panel #F9F9F9   card #FFFFFF   border #E5E5E5
-            text #1A1A1A   secondary #616161   accent #006CE1
-            accent fill #006CE1 / hover #1A7DE8
-            success #107C10   warning #F59E0B   danger #C42B1C
-   MyASUS-inspired; not an official ASUS spec and ships no ASUS artwork.
-   Both skins share one layout: keep theme.css and
-   theme-dark.css in step (same selectors, different colours).
-   Project asset, GPL-3.0-or-later.
+   A calm, Apple-inspired interface built with native GTK4 / libadwaita:
+   a white navigation rail, a soft neutral canvas, white rounded cards with
+   hairline borders and a whisper of shadow, and ASUS blue as the only
+   saturated colour.
+
+   Palette  canvas #F2F4F7   sidebar/card #FFFFFF   panel #F7F8FA
+            text #101828    secondary #667085      tertiary #98A2B3
+            border #E5E8EE accent #006CE1           accent fill #006CE1
+            success #0F7B3A warning #9A5B00         danger #C42B1C
+
+   theme.css and theme-dark.css share ONE body of rules (same selectors,
+   same order); only this palette block and the header differ. Keep them in
+   step. Project asset, GPL-3.0-or-later.
    ========================================================================== */
 
+@define-color canvas          #F2F4F7;
+@define-color sidebar         #FFFFFF;
+@define-color panel           #F7F8FA;
+@define-color card            #FFFFFF;
+@define-color card_alt        #F3F5F8;
+@define-color border          #E5E8EE;
+@define-color border_strong   #D3D9E2;
+@define-color text            #101828;
+@define-color text_secondary  #667085;
+@define-color text_tertiary   #98A2B3;
+@define-color accent          #006CE1;
+@define-color accent_fill     #006CE1;
+@define-color accent_fill_hover #1677FF;
+@define-color accent_press    #0058BC;
+@define-color accent_soft     #E8F1FD;
+@define-color accent_border   #B9D4F5;
+@define-color on_accent       #FFFFFF;
+@define-color success         #0F7B3A;
+@define-color success_soft    #E7F6EC;
+@define-color warning         #9A5B00;
+@define-color warning_soft    #FFF3DC;
+@define-color danger          #C42B1C;
+@define-color danger_soft     #FDECEA;
+@define-color track           #E3E7ED;
+@define-color hover_fill      rgba(16, 24, 40, 0.055);
+@define-color press_fill      rgba(16, 24, 40, 0.10);
+@define-color header               rgba(255, 255, 255, 0.92);
+@define-color header_border        #E5E8EE;
+@define-color shadow               rgba(16, 24, 40, 0.06);
+@define-color shadow_strong        rgba(16, 24, 40, 0.14);
+@define-color login_brand          #006CE1;
+@define-color preview             #101828;
 /* ============ type ============ */
 window, popover, dialog {
-  font-family: "Segoe UI Variable Text", "Segoe UI", "Inter",
-               "Noto Sans", "Cantarell", sans-serif;
+  font-family: "Inter", "SF Pro Text", "Segoe UI", "Noto Sans",
+               "Cantarell", sans-serif;
 }
 
 /* ============ root ============ */
-window.background { background: #F3F3F3; color: #1A1A1A; }
-.accroot { background: #F3F3F3; }
-.accroot separator { min-width: 1px; background: #EBEBEB; }
-/* sidebar and pages share one chrome: no line between them */
+window.background { background: @canvas; color: @text; }
+.accroot { background: @canvas; }
+.accroot separator { min-width: 1px; background: @border; }
 .accroot separator.sidesep { min-width: 0; background: transparent; }
 
-/* raised page panel, rounded where it meets the rail (MyASUS 4 frame) */
+/* the content sits on a floating rounded panel, like a system-settings
+ * window: soft canvas around it, hairline frame, no hard dividers */
 .pagepanel {
-  background: #F9F9F9;
-  border-top: 1px solid #E5E5E5;
-  border-left: 1px solid #E5E5E5;
-  border-top-left-radius: 8px;
+  background: @panel;
+  border: 1px solid @border;
+  border-radius: 18px;
+  margin: 8px 10px 8px 0;
 }
-/* Arabic (right-to-left): the rail is on the right, so mirror the frame */
-.pagepanel:dir(rtl) {
-  border-left: none;
-  border-right: 1px solid #E5E5E5;
-  border-top-left-radius: 0;
-  border-top-right-radius: 8px;
-}
+.pagepanel:dir(rtl) { margin: 8px 0 8px 10px; }
 
-/* ============ header bar (merged with the chrome) ============ */
+/* ============ header bar ============ */
 headerbar {
-  background: #F3F3F3; color: #1A1A1A;
-  border-bottom: none;
+  background: @header;
+  color: @text;
+  border-bottom: 1px solid @header_border;
   box-shadow: none;
-  min-height: 44px;
+  min-height: 48px;
+  padding: 0 8px;
 }
-headerbar button { color: #1A1A1A; }
-.appbrand { font-weight: 700; font-size: 15px; color: #1A1A1A; }
+headerbar button {
+  color: @text_secondary;
+  border-radius: 999px;
+  min-width: 30px; min-height: 30px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+headerbar button:hover { background: @hover_fill; color: @text; }
+headerbar button:active { background: @press_fill; }
+.appbrand { font-weight: 650; font-size: 15px; color: @text; letter-spacing: -0.1px; }
 
 /* ============ sidebar / navigation rail ============ */
 .acside {
-  background: #F3F3F3;
-  border-right: none;
+  background: @sidebar;
+  border-right: 1px solid @border;
+  padding: 6px 0;
 }
-/* nothing inside the sidebar may paint its own page background over it */
+.acside:dir(rtl) { border-right: none; border-left: 1px solid @border; }
 .acside scrolledwindow,
 .acside viewport,
 .acside listbox { background: transparent; }
-/* the app name beside the sidebar logo */
-.sidename { font-weight: 600; font-size: 15px; color: #1A1A1A; }
-
-.acside .brand   { font-weight: 600; font-size: 15px; color: #1A1A1A; }
-.acside .tagline { font-size: 11px; color: #616161; }
-.acside .model   { font-size: 11px; color: #616161; }
+.sidename { font-weight: 650; font-size: 15px; color: @text; }
+.acside .brand { font-weight: 650; font-size: 15px; color: @text; }
+.acside .tagline, .acside .model { font-size: 11px; color: @text_secondary; }
 
 .acnav { background: transparent; }
 .acnav > row {
-  border-radius: 6px; margin: 2px 8px; min-height: 40px;
-  background: transparent; color: #1A1A1A;
+  border-radius: 10px;
+  margin: 2px 10px;
+  min-height: 38px;
+  background: transparent;
+  color: @text;
+  transition: background-color 140ms ease, color 140ms ease;
 }
-.acnav > row label { font-size: 14px; }
-.acnav > row:hover { background: rgba(0, 0, 0, 0.05); }
-/* selected: soft fill + the short blue indicator on the left edge */
-.acnav > row:selected {
-  background: rgba(0, 0, 0, 0.06);
-  box-shadow: inset 3px 0 0 0 #006CE1;
-  border-radius: 6px;
-  color: #1A1A1A;
-}
-.acnav > row:selected:dir(rtl) { box-shadow: inset -3px 0 0 0 #006CE1; }
-.acnav > row:selected label { color: #1A1A1A; font-weight: 600; }
-.acnav > row:selected image { color: #006CE1; }
+.acnav > row label { font-size: 13.5px; }
+.acnav > row:hover { background: @hover_fill; }
+.acnav > row:selected { background: @accent_soft; color: @accent; box-shadow: none; }
+.acnav > row:selected:dir(rtl) { box-shadow: none; }
+.acnav > row:selected label { color: @text; font-weight: 600; }
+.acnav > row:selected image { color: @accent; }
 
-/* sidebar group label ("Device settings" / "Preferences") */
 .acnav > row.navgrouprow {
   background: transparent; box-shadow: none;
   min-height: 0; margin: 0; border-radius: 0;
 }
 .acnav > row.navgrouprow:hover { background: transparent; }
-.navgroup {
-  color: #616161; font-size: 12px; font-weight: 600;
-}
+.navgroup { color: @text_tertiary; font-size: 10.5px; font-weight: 700; letter-spacing: 0.8px; }
+.acnav > row.navchild { min-height: 32px; }
+.acnav > row.navchild label { font-size: 12.5px; color: @text_secondary; }
+.acnav > row.navchild:selected label { color: @text; }
+
+/* application library rows */
+.approw { padding: 4px 10px; border-radius: 8px; }
+.approw:hover { background: @hover_fill; }
 
 .userchip {
   background: transparent; border: none;
-  border-top: 1px solid #EBEBEB;
+  border-top: 1px solid @border;
   border-radius: 0; padding: 10px 6px 4px; margin: 6px 14px 8px;
 }
-.userchip label { color: #1A1A1A; font-weight: 600; font-size: 13px; }
-.userchip image { color: #616161; }
+.userchip label { color: @text; font-weight: 600; font-size: 13px; }
+.userchip image { color: @text_secondary; }
 
-.hbtitle  { font-weight: 600; font-size: 14px; color: #1A1A1A; }
-.hbsub    { font-size: 12px; color: #616161; }
+.hbtitle { font-weight: 600; font-size: 14px; color: @text; }
+.hbsub { font-size: 12px; color: @text_secondary; }
+.avring { background: @accent_soft; border-radius: 999px; padding: 6px; border: none; }
+.avring image { color: @accent; }
 
-/* language toggle pill (header + settings row) */
+/* ============ buttons ============ */
 button.langpill {
-  background: #FFFFFF;
-  border: 1px solid #E5E5E5;
-  border-radius: 999px; padding: 4px 14px;
-  color: #1A1A1A; font-weight: 600; font-size: 12px;
+  background: @card; border: 1px solid @border; border-radius: 999px;
+  padding: 4px 14px; color: @text; font-weight: 600; font-size: 12px;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
-button.langpill:hover { background: rgba(0, 0, 0, 0.05); border-color: #E5E5E5; }
+button.langpill:hover { background: @accent_soft; border-color: @accent_border; }
 
-/* flat icon buttons (serial copy, toast affirm, ...) */
 button.flat {
   background: transparent; border: none; box-shadow: none;
-  border-radius: 6px; padding: 5px; color: #616161; min-height: 0;
+  border-radius: 999px; padding: 6px; color: @text_secondary; min-height: 0;
 }
-button.flat:hover { background: rgba(0, 0, 0, 0.05); color: #1A1A1A; }
+button.flat:hover { background: @hover_fill; color: @text; }
 
-/* filled primary call-to-action: the MyASUS blue pill */
 button.primarybtn {
-  background: #006CE1;
-  border: none; border-radius: 999px;
-  padding: 7px 20px; color: #FFFFFF;
-  font-weight: 600; font-size: 13px;
+  background: @accent_fill; border: none; border-radius: 999px;
+  padding: 8px 20px; color: @on_accent; font-weight: 600; font-size: 13px;
+  box-shadow: 0 1px 2px @shadow;
+  transition: background-color 140ms ease;
+}
+button.primarybtn:hover  { background: @accent_fill_hover; }
+button.primarybtn:active { background: @accent_press; }
+button.primarybtn:disabled { background: @card_alt; color: @text_tertiary; box-shadow: none; }
+
+button.actionbtn {
+  background: @card; border: 1px solid @border; border-radius: 999px;
+  padding: 7px 15px; color: @accent; font-weight: 600; font-size: 13px;
   box-shadow: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
-button.primarybtn:hover  { background: #1A7DE8; }
-button.primarybtn:active { background: #0058BC; }
-button.primarybtn:disabled { background: #E5E5E5; color: #616161; }
+button.actionbtn:hover { background: @accent_soft; border-color: @accent_border; }
+button.actionbtn:disabled { background: @card_alt; color: @text_tertiary; border-color: @border; }
+button.actionbtn:focus-visible { outline: 2px solid @accent; outline-offset: 1px; }
 
-/* greeting/user avatar badge */
-.avring {
-  background: #E6F0FC; border-radius: 999px; padding: 6px;
-  border: none;
+button.qrow {
+  background: transparent; border: none; border-radius: 10px;
+  padding: 6px 8px; margin: 1px 0; box-shadow: none;
+  transition: background-color 140ms ease;
 }
-.avring image { color: #006CE1; }
+button.qrow:hover { background: @card_alt; }
+.qcap { color: @text_tertiary; font-size: 11px; }
 
-/* thin quiet scrollbars */
-scrollbar { background: transparent; }
-scrollbar slider {
-  background: #C4C4C4; border-radius: 999px; min-width: 4px; min-height: 4px;
+button.featrow {
+  background: transparent; border: none; border-radius: 10px;
+  padding: 8px 10px; box-shadow: none;
+  transition: background-color 140ms ease;
 }
-scrollbar slider:hover { background: #616161; }
+button.featrow:hover { background: @card_alt; }
+button.featrow label { color: @text; font-size: 13px; }
+button.featrow:hover label { color: @accent; }
+button.featrow image { color: @text_secondary; }
+button.featrow:hover image { color: @accent; }
 
-/* ============ hero (device block on Home) ============ */
-.achero {
-  background: #FFFFFF;
-  border: 1px solid #E5E5E5;
-  border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  padding: 24px 28px;
-  min-height: 118px;
+button.suprow {
+  background: transparent; border: none; box-shadow: none;
+  padding: 4px 2px; border-radius: 8px;
 }
-/* Featured list inside the hero */
-.featcard {
-  background: #F5F5F5;
-  border: none;
-  border-radius: 8px;
-  padding: 12px 14px;
-}
-.hero-title { font-weight: 600; font-size: 24px; color: #1A1A1A; }
-.hero-sub   { color: #616161; font-size: 13px; }
-.heropill {
-  background: transparent;
-  border: 1px solid #006CE1;
-  border-radius: 999px; padding: 6px 16px;
-  color: #006CE1; font-size: 13px; font-weight: 600;
-}
+button.suprow:hover { background: @card_alt; }
+button.suprow:hover .supkey { color: @accent; }
 
-/* ============ device strip ============ */
-.chipbox {
-  background: #FFFFFF;
-  border: 1px solid #E5E5E5;
-  border-radius: 8px; padding: 11px 16px;
+button.loginlink {
+  background: transparent; border: none; box-shadow: none;
+  color: @accent; font-size: 13px; font-weight: 600; padding: 4px;
 }
-.stripmodel { font-weight: 600; font-size: 14px; color: #1A1A1A; }
-.stripmodel-sub { color: #616161; font-size: 12px; }
-.chip {
-  border-radius: 999px; background: #F5F5F5; border: none;
-  color: #616161; font-size: 11px; font-weight: 600; padding: 3px 10px;
-}
+button.loginlink:hover { color: @accent_press; text-decoration: underline; }
+button.loginbtn { min-height: 38px; font-size: 14px; }
 
 /* ============ cards ============ */
-.card {
-  background: #FFFFFF;
-  border: 1px solid #E5E5E5;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  border-radius: 8px; padding: 16px 18px;
+.card, .accentcard, .tile, .chipbox, .featcard,
+.homecard, .home-tile, .homehero, .achero {
+  background: @card;
+  border: 1px solid @border;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px @shadow;
 }
-.cardtitle { font-weight: 600; font-size: 15px; color: #1A1A1A; }
-.cardicon  { color: #006CE1; }
-.dim  { color: #616161; font-size: 12px; }
-.val  { color: #1A1A1A; font-weight: 600; }
-.foot { color: #616161; font-size: 11px; }
+.card { padding: 16px 18px; }
+.accentcard { padding: 18px 20px; }
+.chipbox { border-radius: 14px; padding: 11px 16px; }
+.featcard { background: @card_alt; padding: 12px 14px; border-radius: 12px; box-shadow: none; }
+.cardtitle { font-weight: 600; font-size: 15px; color: @text; }
+.cardicon  { color: @accent; }
+.dim  { color: @text_secondary; font-size: 12px; }
+.val  { color: @text; font-weight: 600; }
+.foot { color: @text_tertiary; font-size: 11.5px; }
+.overline { color: @text_tertiary; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; }
+.sectionhead { font-weight: 650; font-size: 20px; color: @text; letter-spacing: -0.2px; }
+.warncare { color: @danger; font-size: 12px; font-weight: 600; }
 
 /* GPU logo block (vendor-coloured badge, same in both skins) */
 .nvlogo {
-  background: #1A1A1A; border-radius: 8px;
+  background: @preview; border-radius: 12px;
   border: 1px solid rgba(118, 185, 0, 0.7);
 }
 .nvlogo label { color: #76B900; font-weight: 700; font-size: 13px; }
+.nvlogo.brand-nvidia { border-color: rgba(118, 185, 0, 0.7); }
+.nvlogo.brand-amd    { border-color: rgba(237, 28, 36, 0.65); }
+.nvlogo.brand-intel  { border-color: rgba(15, 125, 194, 0.65); }
 
 /* oled preview box: stays dark on purpose - it depicts the screen */
 .oledprev {
-  background: #1A1A1A;
-  border: 1px solid #E5E5E5;
-  border-radius: 8px;
+  background: @preview;
+  border: 1px solid @border;
+  border-radius: 10px;
 }
 .oledbadge {
-  background: rgba(26, 26, 26, 0.92); border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72); border-radius: 999px;
   padding: 2px 10px; color: #FFFFFF; font-weight: 600; font-size: 11px;
 }
 
 /* status pills */
-.pill { border-radius: 999px; padding: 2px 12px;
-  background: #E6F0FC; color: #006CE1;
-  font-size: 11px; font-weight: 600; }
-separator.hsep { min-height: 1px; background: #EBEBEB; margin: 3px 0; }
-.pill.off  { background: #F5F5F5; color: #616161; }
-.pill.on   { background: rgba(16, 124, 16, 0.10); color: #107C10; }
-.pill.soon { background: rgba(245, 158, 11, 0.12); color: #9D5D00; }
+.pill {
+  border-radius: 999px; padding: 3px 10px;
+  background: @accent_soft; color: @accent;
+  font-size: 11px; font-weight: 600;
+}
+.pill.off  { background: @card_alt; color: @text_secondary; }
+.pill.on   { background: @success_soft; color: @success; }
+.pill.soon { background: @warning_soft; color: @warning; }
+.pill.bad  { background: @danger_soft; color: @danger; }
 
-/* outline action buttons ("More details", "Battery details" ...) */
-button.actionbtn {
-  background: #FFFFFF;
-  border: 1px solid #E5E5E5;
-  border-radius: 999px; padding: 6px 14px; color: #006CE1;
-  font-weight: 600; font-size: 13px;
-  box-shadow: none;
+separator.hsep { min-height: 1px; background: @border; margin: 4px 0; }
+
+/* ============ controls ============ */
+scale trough {
+  background: @track; border-radius: 999px; min-height: 4px; border: none;
 }
-button.actionbtn:hover { background: #F5F5F5; border-color: #006CE1; }
-button.actionbtn:disabled {
-  background: #F5F5F5; color: #616161; border-color: #E5E5E5;
+scale highlight { background: @accent_fill; border-radius: 999px; }
+scale slider {
+  background: #FFFFFF; border-radius: 999px;
+  min-width: 18px; min-height: 18px; margin: -8px;
+  border: 1px solid @border_strong;
+  box-shadow: 0 1px 4px @shadow_strong;
 }
-button.actionbtn:focus-visible { outline: 2px solid #006CE1; outline-offset: 1px; }
+switch { border-radius: 999px; background: @track; }
+switch:checked { background: @accent_fill; }
+switch slider { border-radius: 999px; background: #FFFFFF; box-shadow: 0 1px 3px @shadow_strong; }
+progressbar trough {
+  background: @track; border-radius: 999px; min-height: 6px; border: none;
+}
+progressbar progress { background: @accent_fill; border-radius: 999px; min-height: 6px; }
 
 /* selectable option cards (battery limits / perf / gpu / kbd levels) */
 checkbutton.optcard {
   min-height: 34px;
   padding: 8px 14px;
-  border-radius: 8px;
-  background: #FFFFFF;
-  border: 1px solid #E5E5E5;
-  color: #1A1A1A;
+  border-radius: 10px;
+  background: @card;
+  border: 1px solid @border;
+  color: @text;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 checkbutton.optcard:hover:not(:disabled) {
-  background: #F5F5F5; border-color: #616161; color: #1A1A1A;
+  background: @card_alt; border-color: @border_strong; color: @text;
 }
 checkbutton.optcard:disabled {
-  color: #616161; background: #F5F5F5; border-color: #E5E5E5;
+  color: @text_tertiary; background: @card_alt; border-color: @border;
 }
 checkbutton.optcard:checked {
-  background: #E6F0FC;
-  border-color: #006CE1;
-  color: #006CE1;
+  background: @accent_soft;
+  border-color: @accent;
+  color: @accent;
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px #006CE1;
+  box-shadow: inset 0 0 0 1px @accent;
 }
-checkbutton.optcard:focus-visible {
-  outline: 2px solid #006CE1; outline-offset: 1px;
-}
+checkbutton.optcard:focus-visible { outline: 2px solid @accent; outline-offset: 1px; }
 checkbutton.optcard > check {
   min-width: 0; min-height: 0; margin: 0; padding: 0;
   background: transparent; border: none; box-shadow: none;
   -gtk-icon-shadow: none;
 }
 checkbutton.optcard { min-width: 90px; }
-/* compact variant: CPU-priority pills beside the MUX switch */
 checkbutton.optcard.compact {
   min-width: 76px; min-height: 28px; padding: 4px 10px;
   border-radius: 999px; font-size: 12px;
 }
-/* CPU-priority row: hairline between the MUX control and the profile */
-.prio {
-  margin-top: 2px; padding-top: 9px;
-  border-top: 1px solid #EBEBEB;
-}
-/* quick apps rows */
-button.qrow {
-  background: transparent;
-  border: none;
-  border-radius: 6px; padding: 6px 8px; margin: 1px 0;
-  box-shadow: none;
-}
-button.qrow:hover { background: #F5F5F5; }
-.qcap { color: #616161; font-size: 11px; }
-
-/* ============ controls (ASUS blue) ============ */
-scale trough { background: #E1E1E1; border-radius: 999px; min-height: 4px;
-  border: none; }
-scale highlight { background: #006CE1; border-radius: 999px; }
-scale slider {
-  background: #006CE1; border-radius: 999px;
-  min-width: 18px; min-height: 18px; margin: -8px;
-  box-shadow: 0 0 0 4px #FFFFFF, 0 0 0 5px #E5E5E5;
-  border: none;
-}
-switch { border-radius: 999px; }
-switch slider { border-radius: 999px; background: #FFFFFF; }
-switch:checked { background: #006CE1; }
-progressbar trough { background: #E1E1E1; border-radius: 999px; min-height: 6px;
-  border: none; }
-progressbar progress { background: #006CE1; border-radius: 999px; min-height: 6px; }
+.prio { margin-top: 2px; padding-top: 10px; border-top: 1px solid @border; }
 
 /* ============ footer bar ============ */
 .footbar {
-  background: #F3F3F3;
-  border-top: none;
-  padding: 4px 16px;
+  background: @canvas;
+  border-top: 1px solid @border;
+  padding: 5px 16px;
 }
-.footbar .asusword { font-weight: 700; font-size: 12px; color: #616161;
-  font-style: italic; }
-.footbar .slogan { font-size: 10px; color: #616161; letter-spacing: 0.6px; }
-.footbar .leaf { color: #616161; font-size: 11px; }
+.footbar .asusword {
+  font-weight: 700; font-size: 12px; color: @text_secondary;
+  font-style: normal; letter-spacing: 0.3px;
+}
+.footbar .slogan, .footbar .leaf { color: @text_tertiary; }
+.footbar .slogan { font-size: 10px; letter-spacing: 0.6px; }
+.footbar .leaf { font-size: 11px; }
+.apptagline { color: @text_tertiary; font-size: 9.5px; font-weight: 600; letter-spacing: 0.2px; }
 
-/* ============ Home band ============ */
-.serialval { color: #1A1A1A; font-size: 13px; font-weight: 600; }
+/* ============ thin quiet scrollbars ============ */
+scrollbar { background: transparent; }
+scrollbar slider {
+  background: @border_strong; border-radius: 999px;
+  min-width: 4px; min-height: 4px;
+}
+scrollbar slider:hover { background: @text_tertiary; }
 
-/* small section label (Featured / System info / Update) */
-.overline {
-  color: #616161; font-size: 12px; font-weight: 600;
+/* ============ home band ============ */
+.serialval { color: @text; font-size: 13px; font-weight: 600; }
+.stripmodel { font-weight: 600; font-size: 14px; color: @text; }
+.stripmodel-sub { color: @text_secondary; font-size: 12px; }
+.chip {
+  border-radius: 999px; background: @card_alt; border: 1px solid @border;
+  color: @text_secondary; font-size: 11px; font-weight: 600; padding: 3px 10px;
 }
 
 /* rounded icon badge on stat tiles */
-.iconbadge {
-  background: #E6F0FC;
-  border: none;
-  border-radius: 8px; padding: 5px 6px;
-}
-.iconbadge image { color: #006CE1; }
+.iconbadge { background: @accent_soft; border: none; border-radius: 11px; padding: 5px 6px; }
+.iconbadge image { color: @accent; }
 
-/* live battery readout on the laptop picture (assets/laptop.png) */
-.lapscreen-pct  {
+/* live battery readout on the laptop picture */
+.lapscreen-pct {
   color: #FFFFFF; font-size: 34px; font-weight: 600;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
-button.featrow {
+.tile { padding: 16px 18px; min-height: 96px; }
+.tile:hover { border-color: @border_strong; }
+.tilehead { color: @text_secondary; font-size: 13px; }
+.tileval  { font-size: 28px; font-weight: 650; color: @text; letter-spacing: -0.4px; }
+.tilesub  { font-size: 12px; color: @text_secondary; }
+.tilehot  { color: @danger; }
+
+/* ============ page header ============ */
+.pagehead { padding: 20px 24px 10px 24px; }
+.eyebrow {
+  color: @accent; font-size: 10.5px; font-weight: 700; letter-spacing: 1.0px;
+}
+.pagetitle { color: @text; font-size: 24px; font-weight: 650; letter-spacing: -0.3px; }
+.pagesub { color: @text_secondary; font-size: 12.5px; }
+.pageicon { border-radius: 16px; box-shadow: 0 6px 18px @shadow_strong; }
+
+/* segmented page switcher */
+.hubbar { background: @card_alt; border-radius: 12px; padding: 4px; }
+button.hubtab {
+  background: transparent; border: none; box-shadow: none;
+  border-radius: 9px; padding: 8px 16px;
+  color: @text_secondary; font-weight: 600; font-size: 13px;
+}
+button.hubtab:hover { background: @hover_fill; color: @text; }
+button.hubtab:checked {
+  background: @card; color: @accent;
+  box-shadow: 0 2px 8px @shadow;
+}
+
+/* ============ hero (device block) ============ */
+.achero {
+  border-radius: 20px;
+  box-shadow: 0 1px 2px @shadow;
+  padding: 22px 24px;
+  min-height: 118px;
+}
+.hero-title { font-weight: 650; font-size: 22px; color: @text; letter-spacing: -0.3px; }
+.hero-sub   { color: @text_secondary; font-size: 13px; }
+.heropill {
   background: transparent;
-  border: none;
-  border-radius: 6px; padding: 8px 10px;
-  box-shadow: none;
+  border: 1px solid @accent;
+  border-radius: 999px; padding: 6px 16px;
+  color: @accent; font-size: 13px; font-weight: 600;
 }
-button.featrow:hover { background: #F5F5F5; }
-button.featrow label { color: #1A1A1A; font-size: 13px; }
-button.featrow:hover label { color: #006CE1; }
-button.featrow image { color: #616161; }
-button.featrow:hover image { color: #006CE1; }
-
-.tile {
-  background: #FFFFFF;
-  border: 1px solid #E5E5E5;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  border-radius: 8px;
-  padding: 14px 16px;
-  min-height: 96px;
+.achero .hero-title { color: @text; }
+.achero .hero-sub, .achero .foot { color: @text_secondary; }
+.achero .serialval { color: @text; }
+.achero .featcard {
+  background: @card_alt; border: 1px solid @border; border-radius: 14px;
 }
-.tile:hover { border-color: #D1D1D1; }
-.tilehead { color: #616161; font-size: 13px; }
-.tileval  { font-size: 28px; font-weight: 600; color: #1A1A1A; }
-.tilesub  { font-size: 12px; color: #616161; }
-.tilehot  { color: #C42B1C; }   /* disk used >= 90% */
-
-/* ============ Device-Settings section cards ============ */
-.accentcard {
-  background: #FFFFFF;
-  border: 1px solid #E5E5E5;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  border-radius: 8px;
-  padding: 20px 24px;
+.achero .featcard .overline { color: @text_tertiary; }
+.achero button.featrow label { color: @text; }
+.achero button.featrow:hover { background: @hover_fill; }
+.achero button.featrow image,
+.achero button.featrow:hover image { color: @accent; }
+.achero button.actionbtn,
+.achero button.primarybtn {
+  background: @card; border: 1px solid @border; color: @accent;
 }
-.sectionhead { font-weight: 600; font-size: 20px; color: #1A1A1A; }
-.warncare { color: #C42B1C; font-size: 12px; font-weight: 600; }
-
-/* inline status box on control cards (queued GPU change, helper warnings) */
-.notice {
-  border-radius: 8px; padding: 10px 12px;
-  background: #F5F5F5;
-  border: 1px solid #E5E5E5;
-}
-.notice .noticehead { color: #1A1A1A; font-weight: 600; font-size: 13px; }
-.notice.info { background: #E6F0FC; border-color: #C7DCF7; }
-.notice.info .noticehead { color: #006CE1; }
-.notice.warn { background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.45); }
-.notice.warn .noticehead { color: #1A1A1A; }
+.achero button.actionbtn:hover,
+.achero button.primarybtn:hover { background: @accent_soft; border-color: @accent_border; }
 
 /* ============ login page ============ */
-.loginroot { background: #F3F3F3; }
-.loginbrand {
-  background: #006CE1;
-  color: #FFFFFF;
-}
-.loginbrand .loginbrandtitle {
-  color: #FFFFFF; font-size: 26px; font-weight: 600;
-}
-.loginbrand .loginbrandsub {
-  color: rgba(255,255,255,0.92); font-size: 14px;
-}
-.loginbrand .loginbrandnote {
-  color: rgba(255,255,255,0.75); font-size: 12px;
-}
+.loginroot { background: @canvas; }
+.loginbrand { background: @login_brand; color: @on_accent; }
+.loginbrand .loginbrandtitle { color: @on_accent; font-size: 26px; font-weight: 650; }
+.loginbrand .loginbrandsub { color: rgba(255,255,255,0.92); font-size: 14px; }
+.loginbrand .loginbrandnote { color: rgba(255,255,255,0.72); font-size: 12px; }
 .logincard {
-  background: #FFFFFF;
-  border: 1px solid #E5E5E5;
-  border-radius: 8px;
-  padding: 28px 30px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  background: @card;
+  border: 1px solid @border;
+  border-radius: 20px;
+  padding: 30px 32px;
+  box-shadow: 0 12px 32px @shadow_strong;
 }
-.logincard .loginhead { color: #1A1A1A; font-size: 24px; font-weight: 600; }
-.logincard .loginsub  { color: #616161; font-size: 13px; }
-.logincard .loginlabel {
-  color: #1A1A1A; font-size: 13px; font-weight: 600;
-}
+.logincard .loginhead { color: @text; font-size: 24px; font-weight: 650; letter-spacing: -0.3px; }
+.logincard .loginsub  { color: @text_secondary; font-size: 13px; }
+.logincard .loginlabel { color: @text; font-size: 13px; font-weight: 600; }
 entry.loginentry {
-  background: #FFFFFF;
-  border: 1px solid #E5E5E5;
-  border-bottom: 1px solid #8A8A8A;
-  border-radius: 6px;
-  padding: 8px 11px;
-  color: #1A1A1A;
+  background: @card_alt;
+  border: 1px solid @border;
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: @text;
   min-height: 22px;
 }
 entry.loginentry:focus {
-  background: #FFFFFF;
-  border-color: #E5E5E5;
-  border-bottom: 2px solid #006CE1;
-  box-shadow: none;
+  background: @card;
+  border-color: @accent;
+  box-shadow: 0 0 0 3px @accent_soft;
 }
-.logincheck label { color: #1A1A1A; font-size: 13px; }
-.loginerr { color: #C42B1C; font-size: 12px; font-weight: 600; }
-button.loginlink {
-  background: transparent; border: none; box-shadow: none;
-  color: #006CE1; font-size: 13px; font-weight: 600; padding: 4px;
-}
-button.loginlink:hover { color: #0058BC; text-decoration: underline; }
-button.loginbtn { min-height: 38px; font-size: 14px; }
-.loginhint { color: #616161; font-size: 12px; }
+.logincheck label { color: @text; font-size: 13px; }
+.loginerr { color: @danger; font-size: 12px; font-weight: 600; }
+.loginok  { color: @success; font-size: 12px; font-weight: 600; }
+.loginhint { color: @text_secondary; font-size: 12px; }
 
-/* capability rows in the specifications dialog */
-.supkey { color: #1A1A1A; font-size: 13px; }
+/* ============ specifications dialog ============ */
+.supkey { color: @text; font-size: 13px; }
 .supok, .supno {
   font-size: 11px; font-weight: 600;
   padding: 2px 10px; border-radius: 99px;
   border: 1px solid transparent;
 }
-.supok { color: #107C10; background: rgba(16, 124, 16, 0.10); border-color: rgba(16, 124, 16, 0.30); }
-.supno { color: #616161; background: #F5F5F5; border-color: #E5E5E5; }
-button.suprow {
-  background: transparent; border: none; box-shadow: none;
-  padding: 4px 2px; border-radius: 6px;
-}
-button.suprow:hover { background: #F5F5F5; }
-button.suprow:hover .supkey { color: #006CE1; }
-.suparrow { color: #616161; }
+.supok { color: @success; background: @success_soft; border-color: @success_soft; }
+.supno { color: @text_secondary; background: @card_alt; border-color: @border; }
+.suparrow { color: @text_secondary; }
 
-/* GPU badge border follows the detected vendor */
-.nvlogo.brand-nvidia { border-color: rgba(118, 185, 0, 0.7); }
-.nvlogo.brand-amd    { border-color: rgba(237, 28, 36, 0.65); }
-.nvlogo.brand-intel  { border-color: rgba(15, 125, 194, 0.65); }
+/* ============ inline notices ============ */
+.notice {
+  border-radius: 12px; padding: 10px 12px;
+  background: @card_alt;
+  border: 1px solid @border;
+}
+.notice .noticehead { color: @text; font-weight: 600; font-size: 13px; }
+.notice.info { background: @accent_soft; border-color: @accent_border; }
+.notice.info .noticehead { color: @accent; }
+.notice.warn { background: @warning_soft; border-color: @warning_soft; }
+.notice.warn .noticehead { color: @text; }
 
-/* ==========================================================================
-   ASUSCraft identity (light)
-   --------------------------------------------------------------------------
-   Cyan/teal accent, deeper cards, softer radii and a dark "device hero".
-   These rules intentionally come last so they refine the MyASUS-inspired
-   base without changing any selector contract used by the UI kit.
-   ========================================================================== */
-
-window.background, .accroot { background: #EDF2F6; color: #0B1722; }
-
-headerbar {
-  background: rgba(255, 255, 255, 0.94);
-  border-bottom: 1px solid #DCE7EF;
-  min-height: 44px;
-}
-headerbar button { color: #0B1722; }
-.appbrand { color: #0B1722; font-weight: 800; letter-spacing: 0.2px; }
-.hbsub { color: #5C7382; font-weight: 600; }
-
-.acside { background: #FFFFFF; border-right: 1px solid #E3ECF3; }
-.acnav > row {
-  border-radius: 11px; margin: 2px 8px; min-height: 36px;
-}
-.acnav > row:hover { background: rgba(8, 145, 178, 0.08); }
-.acnav > row:selected {
-  background: linear-gradient(90deg, rgba(8, 145, 178, 0.16),
-                                      rgba(8, 145, 178, 0.05));
-  box-shadow: inset 3px 0 0 0 #0891B2;
-  border-radius: 11px;
-}
-.acnav > row:selected image { color: #0891B2; }
-.acnav > row label { font-size: 13px; }
-/* nested Controls categories: compact, indented (indent set in code so it
- * follows the text direction), never a second navigation system */
-.acnav > row.navchild { min-height: 31px; }
-.acnav > row.navchild label { font-size: 12px; }
-/* application library rows */
-.approw { padding: 4px 10px; border-radius: 8px; }
-.approw:hover { background: rgba(8, 145, 178, 0.07); }
-.navgroup { color: #7B909E; letter-spacing: 0.7px; font-size: 10px; }
-.userchip { border-top: 1px solid #E3ECF3; }
-.userchip image { color: #0891B2; }
-
-.pagepanel {
-  background: #F7FAFC;
-  border-top: 1px solid #E3ECF3;
-  border-left: 1px solid #E3ECF3;
-  border-top-left-radius: 18px;
-}
-
-.pagehead {
-  padding: 14px 16px 6px 16px;
-}
-.eyebrow {
-  color: #0891B2; font-size: 10px; font-weight: 800;
-  letter-spacing: 1.0px; text-transform: uppercase;
-}
-.pagetitle { color: #0B1722; font-size: 22px; font-weight: 800; }
-.pagesub { color: #5C7382; font-size: 12px; }
-.pageicon {
-  border-radius: 16px;
-  box-shadow: 0 6px 18px rgba(4, 43, 58, 0.20);
-}
-
-.hubbar {
-  background: #E9F1F6; border-radius: 13px; padding: 4px;
-}
-button.hubtab {
-  background: transparent; border: none; box-shadow: none;
-  border-radius: 10px; padding: 8px 16px;
-  color: #5C7382; font-weight: 600; font-size: 13px;
-}
-button.hubtab:hover { background: rgba(255, 255, 255, 0.72); color: #0B1722; }
-button.hubtab:checked {
-  background: #FFFFFF; color: #067792;
-  box-shadow: 0 2px 8px rgba(16, 42, 67, 0.12);
-}
-
-/* cards: softer, larger radius, a little more air */
-.card, .accentcard, .tile, .chipbox, .featcard {
-  border-radius: 16px;
-  border: 1px solid #DCE7EF;
-  box-shadow: 0 2px 10px rgba(16, 42, 67, 0.055);
-}
-.card { padding: 14px 16px; }
-.accentcard { padding: 16px 18px; }
-.cardtitle { font-size: 14px; font-weight: 700; }
-.cardicon { color: #0891B2; }
-.dim { color: #5C7382; }
-.val { color: #0B1722; }
-.foot { color: #6B8190; }
-.overline { color: #7B909E; letter-spacing: 0.8px; font-size: 11px; }
-/* the device hero is intentionally dark in both skins */
-.achero {
-  background-image: linear-gradient(118deg, #07131C 0%, #0B2B38 58%, #0A4550 100%);
-  border: none;
-  border-radius: 18px;
-  box-shadow: 0 10px 24px rgba(5, 35, 48, 0.22);
-  padding: 18px 20px;
-}
-.achero .hero-title { color: #F4FDFF; }
-.achero .hero-sub, .achero .foot { color: rgba(219, 243, 248, 0.74); }
-.achero .serialval { color: #F4FDFF; }
-.achero .featcard {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(130, 235, 248, 0.20);
-  border-radius: 14px;
-}
-.achero .featcard .overline { color: rgba(219, 243, 248, 0.68); }
-.achero button.featrow label { color: #F4FDFF; }
-.achero button.featrow:hover { background: rgba(255, 255, 255, 0.10); }
-.achero button.featrow image,
-.achero button.featrow:hover image { color: #7AE8F5; }
-.achero button.actionbtn,
-.achero button.primarybtn {
-  background: rgba(255, 255, 255, 0.10);
-  border: 1px solid rgba(126, 235, 248, 0.34);
-  color: #E9FDFF;
-}
-.achero button.actionbtn:hover,
-.achero button.primarybtn:hover { background: rgba(255, 255, 255, 0.18); }
-
-button.primarybtn {
-  background: #0891B2; border-radius: 12px; padding: 9px 20px;
-  font-size: 13px; font-weight: 700;
-  box-shadow: 0 3px 10px rgba(8, 145, 178, 0.22);
-}
-button.primarybtn:hover { background: #06A7CC; }
-button.primarybtn:active { background: #067792; }
-button.primarybtn:disabled { background: #DCE7EF; color: #7B909E; box-shadow: none; }
-
-button.actionbtn {
-  border-radius: 12px; border-color: #CFE0EA;
-  color: #067792; padding: 7px 15px;
-}
-button.actionbtn:hover { background: #E8F8FB; border-color: #0891B2; }
-button.langpill { border-radius: 11px; border-color: #DCE7EF; }
-button.langpill:hover { background: #E8F8FB; }
-
-checkbutton.optcard { border-radius: 12px; border-color: #DCE7EF; }
-checkbutton.optcard:hover:not(:disabled) { background: #F1F8FB; border-color: #9DB6C4; }
-checkbutton.optcard:checked {
-  background: #E4F8FB; border-color: #0891B2; color: #056B84;
-  box-shadow: inset 0 0 0 1px #0891B2;
-}
-
-scale trough, progressbar trough { background: #DCE7EF; }
-scale highlight, progressbar progress { background: #0891B2; }
-scale slider {
-  background: #0891B2;
-  box-shadow: 0 0 0 4px #FFFFFF, 0 0 0 5px #CFE0EA;
-}
-switch:checked { background: #0891B2; }
-
-.pill { background: #E4F8FB; color: #067792; }
-.pill.on { background: rgba(16, 124, 16, 0.11); color: #107C10; }
-.pill.soon { background: rgba(245, 158, 11, 0.14); color: #8A5300; }
-.pill.off { background: #EDF2F6; color: #6B8190; }
-
-.iconbadge { background: #E4F8FB; border-radius: 11px; }
-.iconbadge image { color: #067792; }
-.nvlogo { border-radius: 12px; }
-.notice { border-radius: 12px; }
-.notice.info { background: #E4F8FB; border-color: #BDEAF2; }
-.notice.info .noticehead { color: #067792; }
-
+/* diagnostics report block */
 .diagreport {
-  font-family: "JetBrains Mono", "Fira Code", monospace;
-  font-size: 12px; color: #18313E;
-  background: #F1F8FB; border: 1px solid #DCE7EF;
+  font-family: "JetBrains Mono", "Fira Code", "Source Code Pro", monospace;
+  font-size: 12px; color: @text;
+  background: @card_alt; border: 1px solid @border;
   border-radius: 12px; padding: 14px 16px;
 }
-.warncare { color: #A15C00; }
 
-scrollbar slider { background: #C7D8E3; }
-scrollbar slider:hover { background: #7B909E; }
-
-/* footer: quiet brand line, no fake ASUS wordmark */
-.footbar { background: #EDF2F6; border-top: 1px solid #E3ECF3; }
-.footbar .asusword { color: #0891B2; font-style: normal; letter-spacing: 0.3px; }
-.footbar .slogan, .footbar .leaf { color: #7B909E; }
-.apptagline { color: #7B909E; font-size: 9.5px; font-weight: 600; letter-spacing: 0.2px; }
-
-/* PC Health Check: warning status */
-.pill.bad { background: rgba(196, 43, 28, 0.10); color: #C42B1C; }
-
-/* ============ Home dashboard (ASUS blue, no gradients) ============ */
+/* ============ Home dashboard ============ */
 .homehero {
-  background: #FFFFFF; border: 1px solid #E5E5E5; border-radius: 16px;
-  padding: 20px 22px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border-radius: 20px;
+  padding: 22px 24px;
+  box-shadow: 0 1px 2px @shadow;
 }
-.home-eyebrow { color: #006CE1; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
-.home-hero-title { font-size: 26px; font-weight: 700; color: #1A1A1A; }
-.home-hero-model { font-size: 15px; font-weight: 600; color: #1A1A1A; }
-.home-hero-meta { font-size: 12.5px; color: #616161; }
+.home-eyebrow { color: @accent; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
+.home-hero-title { font-size: 26px; font-weight: 650; color: @text; letter-spacing: -0.4px; }
+.home-hero-model { font-size: 15px; font-weight: 600; color: @text; }
+.home-hero-meta { font-size: 12.5px; color: @text_secondary; }
 .home-chip {
-  background: #F5F7FA; border: 1px solid #E5E5E5; border-radius: 999px;
+  background: @card_alt; border: 1px solid @border; border-radius: 999px;
   padding: 5px 12px;
 }
-.home-chip-label { font-size: 12px; color: #333333; }
-.home-chip image { color: #006CE1; }
+.home-chip-label { font-size: 12px; color: @text_secondary; }
+.home-chip image { color: @accent; }
 .home-art {
-  background: #F5F7FA; border: 1px solid #E5E5E5; border-radius: 14px;
+  background: @card_alt; border: 1px solid @border; border-radius: 14px;
   padding: 10px;
 }
-.homecard {
-  background: #FFFFFF; border: 1px solid #E5E5E5; border-radius: 16px;
-  padding: 16px 18px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-.home-card-icon { color: #006CE1; }
-.home-card-title { font-size: 15px; font-weight: 700; color: #1A1A1A; }
-.home-section-title { font-size: 17px; font-weight: 700; color: #1A1A1A; }
-.home-section-sub { font-size: 12px; color: #616161; }
+.homecard { border-radius: 16px; padding: 16px 18px; box-shadow: 0 1px 2px @shadow; }
+.home-card-icon { color: @accent; }
+.home-card-title { font-size: 15px; font-weight: 650; color: @text; }
+.home-section-title { font-size: 17px; font-weight: 650; color: @text; letter-spacing: -0.2px; }
+.home-section-sub { font-size: 12px; color: @text_secondary; }
 .home-tile {
-  background: #FFFFFF; border: 1px solid #E5E5E5; border-radius: 14px;
-  padding: 14px 16px; min-height: 104px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border-radius: 16px;
+  padding: 16px 18px; min-height: 104px;
+  box-shadow: 0 1px 2px @shadow;
 }
-.home-tile-icon { color: #006CE1; }
-.home-tile-head { font-size: 12.5px; font-weight: 600; color: #616161; }
-.home-tile-value { font-size: 25px; font-weight: 700; color: #1A1A1A; }
-.home-tile-value.hot { color: #C42B1C; }
-.home-tile-value.warn { color: #9D5D00; }
-.home-tile-sub { font-size: 11.5px; color: #616161; }
+.home-tile-icon { color: @accent; }
+.home-tile-head { font-size: 12.5px; font-weight: 600; color: @text_secondary; }
+.home-tile-value { font-size: 25px; font-weight: 650; color: @text; letter-spacing: -0.4px; }
+.home-tile-value.hot { color: @danger; }
+.home-tile-value.warn { color: @warning; }
+.home-tile-sub { font-size: 11.5px; color: @text_secondary; }
 button.home-qa {
-  background: #F5F7FA; border: 1px solid #E5E5E5; border-radius: 14px;
+  background: @card_alt; border: 1px solid @border; border-radius: 14px;
   padding: 16px 10px; box-shadow: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
-button.home-qa:hover { background: #EAF2FE; border-color: #006CE1; }
-.home-qa-icon { color: #006CE1; }
-.home-qa-label { font-size: 12.5px; font-weight: 600; color: #1A1A1A; }
-button.home-qa:hover .home-qa-label { color: #006CE1; }
-.home-bat-pct { font-size: 34px; font-weight: 700; color: #006CE1; }
-.home-bat-state { font-size: 13px; color: #616161; }
-.home-bar progress { background: #006CE1; }
-.home-row-label { font-size: 12.5px; color: #616161; }
-.home-row-value { font-size: 12.5px; font-weight: 600; color: #1A1A1A; }
+button.home-qa:hover { background: @accent_soft; border-color: @accent_border; }
+.home-qa-icon { color: @accent; }
+.home-qa-label { font-size: 12.5px; font-weight: 600; color: @text; }
+button.home-qa:hover .home-qa-label { color: @accent; }
+.home-bat-pct { font-size: 34px; font-weight: 700; color: @accent; }
+.home-bat-state { font-size: 13px; color: @text_secondary; }
+.home-bar progress { background: @accent_fill; }
+.home-row-label { font-size: 12.5px; color: @text_secondary; }
+.home-row-value { font-size: 12.5px; font-weight: 600; color: @text; }
 button.home-primary {
-  background: #006CE1; color: #FFFFFF; border-radius: 999px;
+  background: @accent_fill; color: @on_accent; border-radius: 999px;
   padding: 7px 16px; font-weight: 600; box-shadow: none;
+  transition: background-color 140ms ease;
 }
-button.home-primary:hover { background: #1677FF; }
-button.home-primary label { color: #FFFFFF; }
+button.home-primary:hover { background: @accent_fill_hover; }
+button.home-primary label { color: @on_accent; }
 button.home-secondary {
-  background: #FFFFFF; border: 1px solid #B9D4F5; color: #006CE1;
+  background: @card; border: 1px solid @accent_border; color: @accent;
   border-radius: 999px; padding: 6px 14px; font-weight: 600; box-shadow: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
-button.home-secondary:hover { background: #EAF2FE; border-color: #006CE1; }
-button.home-secondary label { color: #006CE1; }
+button.home-secondary:hover { background: @accent_soft; border-color: @accent; }
+button.home-secondary label { color: @accent; }
 .home-pill { border-radius: 999px; padding: 3px 12px; font-size: 11px; font-weight: 700; }
-.home-pill.none { background: #F0F0F0; color: #616161; }
-.home-pill.busy { background: #EAF2FE; color: #006CE1; }
-.home-pill.ok { background: rgba(16, 124, 16, 0.12); color: #107C10; }
-.home-pill.warn { background: rgba(245, 158, 11, 0.16); color: #8A5300; }
-.home-diag-summary { font-size: 13px; color: #1A1A1A; }
-.home-diag-stamp { font-size: 11.5px; color: #616161; }
-.home-info-icon { color: #006CE1; }
-.home-info-label { font-size: 11px; font-weight: 600; color: #616161; }
-.home-info-value { font-size: 13px; font-weight: 600; color: #1A1A1A; }
-
-/* ============ compact sidebar (fixed 232px rail, ASUS-blue accent) ============ */
-.acside { background: #F5F7FA; border-right: 1px solid #E5E5E5; }
-.acnav > row {
-  min-height: 40px; margin: 2px 8px; border-radius: 10px;
-}
-.acnav > row label { font-size: 13px; }
-.acnav > row:hover { background: #ECEFF3; }
-.acnav > row:selected {
-  background: rgba(0, 108, 225, 0.10);
-  box-shadow: inset 3px 0 0 0 #006CE1;
-}
-.acnav > row:selected:dir(rtl) { box-shadow: inset -3px 0 0 0 #006CE1; }
-.acnav > row:selected image { color: #006CE1; }
-.acnav > row:selected label { color: #1A1A1A; }
-.acnav > row.navchild { min-height: 38px; }
-.acnav > row.navchild label { font-size: 13px; color: #616161; }
-.acnav > row.navchild:selected label { color: #1A1A1A; }
-.userchip { padding: 8px 4px 2px; margin: 4px 10px 8px; border-top: 1px solid #E5E5E5; }
-.userchip image { color: #616161; }
-.appbrand { font-size: 14px; }
-.apptagline { font-size: 9px; }
+.home-pill.none { background: @card_alt; color: @text_secondary; }
+.home-pill.busy { background: @accent_soft; color: @accent; }
+.home-pill.ok { background: @success_soft; color: @success; }
+.home-pill.warn { background: @warning_soft; color: @warning; }
+.home-diag-summary { font-size: 13px; color: @text; }
+.home-diag-stamp { font-size: 11.5px; color: @text_secondary; }
+.home-info-icon { color: @accent; }
+.home-info-label { font-size: 11px; font-weight: 600; color: @text_secondary; }
+.home-info-value { font-size: 13px; font-weight: 600; color: @text; }
