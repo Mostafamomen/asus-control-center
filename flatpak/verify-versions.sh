@@ -9,7 +9,7 @@ set -u
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$DIR" || exit 1
 
-EXPECTED="${1:-1.2.7}"
+EXPECTED="${1:-1.2.8}"
 fail () { echo "FAIL: $*" >&2; exit 1; }
 
 get () { # file, sed-expression
@@ -21,6 +21,8 @@ spec=$(get packaging/rpm/asus-control-center.spec 's/^Version:[[:space:]]*//p')
 agent_spec=$(get packaging/rpm/asuscraft-agent.spec 's/^Version:[[:space:]]*//p')
 debian=$(get debian/changelog '1s/.*(\([^)-]*\)).*/\1/p')
 metainfo=$(get data/io.github.asuscontrolcenter.AsusControlCenter.metainfo.xml 's/.*<release version="\([^"]*\)".*/\1/p')
+arch_app=$(get packaging/arch/asus-control-center/PKGBUILD 's/^pkgver=//p')
+arch_agent=$(get packaging/arch/asuscraft-agent/PKGBUILD 's/^pkgver=//p')
 
 echo "the version sources:"
 echo "  the Makefile            $makefile"
@@ -28,10 +30,13 @@ echo "  the app RPM spec        $spec"
 echo "  the agent RPM spec      $agent_spec"
 echo "  debian/changelog        $debian"
 echo "  the AppStream metainfo  $metainfo"
+echo "  the app PKGBUILD        $arch_app"
+echo "  the agent PKGBUILD      $arch_agent"
 
 for pair in "Makefile:$makefile" "the app RPM spec:$spec" \
             "the agent RPM spec:$agent_spec" "debian/changelog:$debian" \
-            "the AppStream metainfo:$metainfo"; do
+            "the AppStream metainfo:$metainfo" \
+            "the app PKGBUILD:$arch_app" "the agent PKGBUILD:$arch_agent"; do
   what="${pair%%:*}"; value="${pair##*:}"
   [ "$value" = "$EXPECTED" ] || fail "$what says '$value', expected '$EXPECTED'"
 done

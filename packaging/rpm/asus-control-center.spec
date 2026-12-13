@@ -1,5 +1,5 @@
 Name:           asus-control-center
-Version:        1.2.7
+Version:        1.2.8
 Release:        1%{?dist}
 Summary:        Battery, performance, GPU and display controls for ASUS laptops
 
@@ -61,6 +61,17 @@ appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/io.github.asusco
 %{_datadir}/asus-control-center/
 
 %changelog
+* Sun Dec 13 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.8-1
+- ASUSCraft 1.2.8: a calmer, Apple-inspired interface (one token palette,
+  white rounded cards, hairline borders, restrained shadows, ASUS blue as
+  the only saturated colour) with matching light and dark skins.
+- The Display section keeps the panel information, hardware backlight,
+  eye-care and e-reading; the OLED dimming slider stays removed.
+- Packaging for three formats: Fedora RPM, Debian DEB (app and agent)
+  and Arch Linux PKGBUILDs.
+- The 1.2.7 host-agent fixes stay: no client deadlock, one agent per
+  session bus, interface-version handshake, read-back-verified battery
+  writes.
 * Sun Dec 13 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.7-1
 - The two-section interface: Controls and Scans. The Display section no
   longer carries an OLED dimming slider; it keeps the hardware backlight,

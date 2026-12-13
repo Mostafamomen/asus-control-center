@@ -21,13 +21,30 @@ Depends: ${shlibs:Depends},
          pkexec | policykit-1,
          hicolor-icon-theme
 Recommends: asusctl, supergfxctl, iw
-Suggests: gnome-shell
+Suggests: gnome-shell, asuscraft-agent
 Description: battery, performance, GPU and display controls for ASUS laptops
  ASUSCraft is a community-built GTK 4 / libadwaita app that brings
  the hardware information and controls of an ASUS laptop into one window:
- battery charge limits, performance profiles, GPU MUX and iGPU-only modes,
- keyboard lighting, fan and temperature monitoring, and OLED-friendly
- display dimming. It is not affiliated with or endorsed by ASUS.
+ battery charge limits and charging policy, performance profiles, GPU MUX
+ and iGPU-only modes, display information and backlight, keyboard lighting,
+ fan and temperature monitoring, eye-care and e-reading. It is not
+ affiliated with or endorsed by ASUS.
  .
  Privileged changes go through a small whitelist-only helper run with
  pkexec, so no part of the app runs as root.
+
+Package: asuscraft-agent
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         pkexec | policykit-1
+Recommends: asus-control-center, gnome-shell
+Description: host agent for ASUSCraft
+ The ASUSCraft host agent is a small, unprivileged, D-Bus-activated
+ session service that lets the sandboxed Flatpak build of ASUSCraft reach
+ the machine's hardware and its desktop session.
+ .
+ It holds no privilege of its own: every privileged change still goes
+ through the same whitelist-only helper and polkit action as the native
+ app. It is optional: ASUSCraft works without it, and the controls that
+ need the host say so.

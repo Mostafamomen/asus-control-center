@@ -30,7 +30,7 @@ SRCS = main.cpp \
        $(TOPDIR)/src/control/nlsettings.cpp \
        $(TOPDIR)/src/control/sbp_local.cpp
 
-$(BIN): $(SRCS) $(TOPDIR)/src/control/commands.h \
+$(BIN): $(SRCS) Makefile $(TOPDIR)/src/control/commands.h \
         $(TOPDIR)/src/control/sbp_local.h $(TOPDIR)/src/control/agentproto.h \
         $(TOPDIR)/src/control/nlsettings.h
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -I$(TOPDIR)/src/control \

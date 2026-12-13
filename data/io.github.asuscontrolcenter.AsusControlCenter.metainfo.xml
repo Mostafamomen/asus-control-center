@@ -69,6 +69,18 @@
     <keyword>oled</keyword>
   </keywords>
   <releases>
+    <release version="1.2.8" date="2026-12-13">
+      <description>
+        <p>A calmer, Apple-inspired interface, and packages for three distributions.</p>
+        <ul>
+          <li>One restrained palette: soft neutral canvas, white rounded cards, hairline borders, ASUS blue accent, muted secondary text</li>
+          <li>Matching light and dark skins from the same rule set, with refined spacing and typography</li>
+          <li>Fedora RPM, Debian DEB (app and host agent) and Arch Linux PKGBUILDs</li>
+          <li>The Display section keeps the panel information, backlight, eye-care and e-reading; no OLED dimming slider</li>
+          <li>The 1.2.7 host-agent fixes stay: no client deadlock, one agent per session bus, verified battery writes</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.7" date="2026-12-13">
       <description>
         <p>A focused two-section control center: Controls and Scans.</p>

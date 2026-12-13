@@ -1,7 +1,7 @@
 # ASUSCraft
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-VERSION  ?= 1.2.7
+VERSION  ?= 1.2.8
 CXX      ?= g++
 CXXFLAGS ?= -O2 -g -Wall -Wextra
 CXXFLAGS += -std=gnu++20
@@ -39,9 +39,11 @@ SRCS = src/main.cpp \
 
 BIN = asus-control-center
 
-$(BIN): $(SRCS)
+# The Makefile is a prerequisite on purpose: VERSION is compiled into the
+# binary, so changing it must rebuild it (a stale binary reported 1.2.7).
+$(BIN): $(SRCS) Makefile
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -DACC_VERSION='"$(VERSION)"' \
-	  $(shell pkg-config --cflags $(PKGS)) -o $@ $^ \
+	  $(shell pkg-config --cflags $(PKGS)) -o $@ $(SRCS) \
 	  $(LDFLAGS) $(shell pkg-config --libs $(PKGS))
 
 launcher-bin:
@@ -50,7 +52,10 @@ launcher-bin:
 test: $(BIN)
 	./$(BIN) --check
 	bash -n data/acc-helper
+	bash -n packaging/arch/asus-control-center/PKGBUILD
+	bash -n packaging/arch/asuscraft-agent/PKGBUILD
 	bash tests/helper-sandbox.sh
+	bash tests/theme-parity.sh
 	./$(BIN) --self-test
 
 install: $(BIN)

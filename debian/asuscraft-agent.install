@@ -1,0 +1,3 @@
+usr/libexec/asuscraft-agent/*
+usr/share/dbus-1/services/*.service
+usr/share/asuscraft-agent/*

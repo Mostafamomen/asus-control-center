@@ -27,8 +27,7 @@ MANIFEST="$DIR/io.github.asuscontrolcenter.asuscraft.yml"
 
 # The permissions the manifest is allowed to ask for.
 EXPECTED_SESSION="ca.desrt.dconf
-io.github.asuscontrolcenter.Agent
-org.gnome.shell.extensions.soft-brightness-plus"
+io.github.asuscontrolcenter.Agent"
 
 EXPECTED_SYSTEM="org.freedesktop.login1
 xyz.ljones.Asusd"

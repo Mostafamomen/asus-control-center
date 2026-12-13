@@ -1,0 +1,31 @@
+# Maintainer: Mostafa Momen <mostafamomen6521@gmail.com>
+# ASUSCraft host agent - optional, unprivileged session service.
+#
+# Build with:  makepkg -si
+# The privileged helper and the polkit policy belong to
+# asus-control-center; install that package too for hardware writes.
+pkgname=asuscraft-agent
+pkgver=1.2.8
+pkgrel=1
+pkgdesc="Host agent for ASUSCraft: lets the Flatpak build reach the machine"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Mostafamomen/asus-control-center"
+license=('GPL-3.0-or-later')
+depends=('glib2' 'polkit')
+makedepends=('gcc' 'make' 'pkgconf')
+optdepends=(
+  'asus-control-center: the privileged helper and polkit policy'
+  'gnome-shell: manages the bundled Soft Brightness Plus extension'
+)
+source=("$pkgname-$pkgver.tar.gz::https://github.com/Mostafamomen/asus-control-center/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/asus-control-center-$pkgver"
+  make -C agent
+}
+
+package() {
+  cd "$srcdir/asus-control-center-$pkgver"
+  make -C agent install DESTDIR="$pkgdir"
+}

@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.2.8 (2026-12-13)
+
+- New interface, inspired by macOS and Apple's system apps while staying a
+  native GTK4 / libadwaita application: a white navigation rail, a soft
+  neutral canvas, a floating rounded content panel, white cards with
+  hairline borders and restrained shadows, and ASUS blue (`#006CE1`) as the
+  only saturated colour.
+- Both skins are generated from one rule set with a token palette, so the
+  light and dark themes can no longer drift apart. Typography, spacing,
+  radii and control sizes are consistent across every page.
+- Motion is restrained to short colour/border transitions; no decorative
+  gradients remain in the interface.
+- Packages for three distributions: Fedora RPM, Debian DEB for both the app
+  and the host agent, and Arch Linux PKGBUILDs. The Flatpak manifest is
+  kept and verified.
+- `make uninstall` now removes every installed file, and the RPM no longer
+  depends on an undefined `%{_metainfodir}` macro.
+- All 1.2.7 fixes are retained: agent deadlock, one agent per session bus,
+  interface handshake, charge-limit discovery and unreadable-limit display.
+
 ## 1.2.7 (2026-12-13)
 
 - Controls and Scans: two primary sections, with the Controls sidebar

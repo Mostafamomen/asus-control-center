@@ -1,44 +1,69 @@
-# ASUSCraft 1.2.7
+# ASUSCraft 1.2.8
 
 ASUSCraft is a native GTK 4 / libadwaita laptop manager for ASUS laptops on
-Linux, in the spirit of MyASUS. This release completes the 1.2.7 snapshot:
-it fixes the host-agent hang and the battery-state bugs, removes the OLED
-dimming slider from the Display section, and ships the Fedora packaging.
+Linux, in the spirit of MyASUS. 1.2.8 is a design and packaging release: the
+hardware controls and the 1.2.7 fixes stay, the interface is rebuilt around a
+calmer visual language, and the app is packaged for Fedora, Debian-based
+systems and Arch Linux.
 
 ## Highlights
 
-- **Display:** the OLED software-dimming slider and its callbacks are gone.
-  The section shows the panel model, resolution, refresh rate and outputs,
-  the hardware backlight, eye-care (night light) and e-reading.
-- **Battery:** unreadable charge limits no longer display a false 100 %
-  preset; the writable charge-limit interface is preferred; every write is
-  read back and a refusal is reported with its reason.
-- **Host agent:** fixed a deadlock that could freeze the app whenever an
-  installed agent was probed. Only one agent runs per session bus, and the
-  app refuses an agent whose interface version it does not understand.
-- **Graphics:** integrated and dedicated GPU information, NVIDIA telemetry,
-  the GPU MUX mode where the firmware supports it, driver information and
-  per-application profiles stay in one section.
+- **Apple-inspired interface.** A white navigation rail, a soft neutral
+  canvas, a floating rounded content panel, white cards with hairline
+  borders and restrained shadows. ASUS blue (`#006CE1`) is the only
+  saturated colour; secondary text is muted grey. This is a design
+  direction, not a copy of Apple assets or branding.
+- **One theme, two skins.** Light and dark are generated from the same rule
+  set with a token palette, so a control cannot be styled in one skin and
+  forgotten in the other. The dark skin uses deep charcoal surfaces and a
+  lighter blue for readable text.
+- **Refined spacing and typography** across Home, Controls, Scans,
+  Settings and the sign-in page, with short, restrained transitions.
+- **Three packaging formats.** Fedora RPM (app and agent), Debian DEB
+  (app and agent) and Arch Linux PKGBUILDs. The Flatpak manifest is kept
+  and verified.
+- **Display stays hardware-focused.** Panel model, resolution, refresh rate,
+  outputs, hardware backlight, eye-care and e-reading. There is no OLED
+  dimming slider.
+- **All 1.2.7 fixes retained:** the host-agent client no longer deadlocks,
+  only one agent runs per session bus, the client checks the agent's
+  interface version, and battery limits are read back and verified.
+
+## Packages
+
+| Distribution | Package |
+|---|---|
+| Fedora / RHEL family | `asus-control-center-1.2.8-1.fc45.x86_64.rpm`, `asuscraft-agent-1.2.8-1.fc45.x86_64.rpm` |
+| Debian / Ubuntu / Mint | `asus-control-center_1.2.8_amd64.deb`, `asuscraft-agent_1.2.8_amd64.deb` |
+| Arch Linux | `packaging/arch/*/PKGBUILD` |
+| Flatpak | `flatpak/io.github.asuscontrolcenter.asuscraft.yml` |
 
 ## Installation
 
-Fedora (the RPMs are built by `packaging/build-rpm.sh`):
+Fedora:
 
 ```sh
-sudo dnf install ./asus-control-center-1.2.7-1.fc*.x86_64.rpm
-# optional, for the Flatpak build or the sandboxed session integration:
-sudo dnf install ./asuscraft-agent-1.2.7-1.fc*.x86_64.rpm
+sudo dnf install ./asus-control-center-1.2.8-1.fc45.x86_64.rpm
+sudo dnf install ./asuscraft-agent-1.2.8-1.fc45.x86_64.rpm   # optional
 ```
 
-From source:
+Debian-based:
 
 ```sh
-make
-sudo make install
+sudo apt install ./asus-control-center_1.2.8_amd64.deb
+sudo apt install ./asuscraft-agent_1.2.8_amd64.deb           # optional
 ```
 
-Uninstall with `sudo dnf remove asus-control-center` (and
-`asuscraft-agent`), or `sudo make uninstall` for a source install.
+Arch Linux:
+
+```sh
+cd packaging/arch/asus-control-center && makepkg -si
+cd ../asuscraft-agent && makepkg -si                        # optional
+```
+
+The host agent is optional. It is needed by the Flatpak build and by the
+controls that must reach the desktop session; the app works without it and
+says which controls are unavailable.
 
 ## Known limitations
 
@@ -48,5 +73,12 @@ Uninstall with `sudo dnf remove asus-control-center` (and
 - The GPU MUX change is applied at shutdown and verified after the next
   boot; it is never applied automatically in-session.
 - Hardware writes need the polkit helper and an administrator password.
-  1.2.7 was verified on an ASUS Vivobook Pro 15 N6506CU (Intel Core Ultra 9
-  285H, RTX 4050, 2880x1620 120 Hz OLED) on Fedora 45 / KDE Plasma.
+- The 1.2.8 packages were built on Fedora 45; the DEB and PKGBUILD metadata
+  were validated, but they were not installed on Debian or Arch in this
+  environment.
+- Hardware writes were not exercised in this release build; the helper is
+  covered by its sandbox test suite.
+
+ASUSCraft was developed and checked on an ASUS Vivobook Pro 15 N6506CU
+(Intel Core Ultra 9 285H, RTX 4050, 2880x1620 120 Hz OLED) with Fedora 45
+and KDE Plasma on Wayland.

@@ -42,7 +42,7 @@ detailed diagnostic checks from earlier releases live in the second Scans tab.
 - **Keyboard and touchpad:** keyboard backlight level and touchpad on/off through the desktop's own setting.
 - **Scans:** hardware identification, ASUS compatibility, Linux service and driver integration, interface read verification and independent read/write capability states.
 - **Safe by design:** the app never runs as root. Hardware changes go through a small whitelist-only helper started with `pkexec`, so you are asked for your password and nothing else can be passed through. See [docs/security.md](docs/security.md).
-- **English and Arabic**, light and dark styles.
+- **English and Arabic**, light and dark styles. The 1.2.8 interface uses one restrained palette (soft neutral canvas, white rounded cards, ASUS blue accent) with matching light and dark skins.
 
 ## Screenshots
 
@@ -65,6 +65,8 @@ Download the package for your distribution from the [latest release](https://git
 ```bash
 # Fedora 41 or newer
 sudo dnf install ./asus-control-center-*.fc*.x86_64.rpm
+# optional: the host agent (needed by the Flatpak build)
+sudo dnf install ./asuscraft-agent-*.fc*.x86_64.rpm
 
 # RHEL / AlmaLinux / Rocky Linux 10 (needs EPEL)
 sudo dnf install epel-release
@@ -75,9 +77,24 @@ sudo dnf install ./asus-control-center-*.el10.x86_64.rpm
 
 ```bash
 sudo apt install ./asus-control-center_*_amd64.deb
+# optional: the host agent
+sudo apt install ./asuscraft-agent_*_amd64.deb
 ```
 
 Use `apt install ./file.deb` rather than `dpkg -i`, because apt fetches the dependencies for you. Mint and Zorin users can also double-click the file to open it in the package installer.
+
+### Arch Linux
+
+The PKGBUILDs are in [`packaging/arch`](packaging/arch/README.md):
+
+```bash
+cd packaging/arch/asus-control-center && makepkg -si
+cd ../asuscraft-agent && makepkg -si     # optional
+```
+
+### Flatpak
+
+The Flatpak manifest is [`flatpak/io.github.asuscontrolcenter.asuscraft.yml`](flatpak/io.github.asuscontrolcenter.asuscraft.yml); the host agent is needed for the controls that touch the machine. See [docs/flatpak-install.md](docs/flatpak-install.md).
 
 ### Which versions work
 
@@ -85,13 +102,14 @@ The app needs **libadwaita 1.5 or newer**, which decides the oldest release it c
 
 | Distribution | Supported | Not supported (libadwaita too old) |
 |---|---|---|
-| Fedora | 41, 42, 43, 44 and newer | 39 and older |
+| Fedora | 41, 42, 43, 44, 45 and newer | 39 and older |
 | RHEL, AlmaLinux, Rocky | 10 | 9 and older |
 | Ubuntu | 24.04 LTS, 25.04, 25.10 and newer | 22.04 LTS |
 | Linux Mint | 22, 22.1, 22.2 and newer | 21.x |
 | Zorin OS | 18 | 17 |
 | Pop!_OS, elementary OS | 24.04 base (Pop!_OS 24.04, elementary 8) | 22.04 base |
 | Debian | 13 (trixie) and newer | 12 (bookworm) |
+| Arch Linux | rolling release (PKGBUILD) | — |
 
 ### Optional: ASUS services
 
@@ -113,8 +131,9 @@ On Ubuntu-based and Debian systems there is no official package; follow the [asu
 ### Uninstall
 
 ```bash
-sudo dnf remove asus-control-center    # Fedora / RHEL family
-sudo apt remove asus-control-center    # Ubuntu / Mint / Zorin / Debian
+sudo dnf remove asus-control-center asuscraft-agent   # Fedora / RHEL family
+sudo apt remove asus-control-center asuscraft-agent   # Ubuntu / Mint / Zorin / Debian
+sudo pacman -Rns asus-control-center asuscraft-agent  # Arch Linux
 ```
 
 ## Build from source
@@ -127,6 +146,9 @@ sudo dnf install gcc-c++ make pkgconfig gtk4-devel libadwaita-devel
 
 # Ubuntu 24.04+, Mint 22+, Zorin 18, Debian 13+
 sudo apt install build-essential pkgconf libgtk-4-dev libadwaita-1-dev
+
+# Arch Linux
+sudo pacman -S --needed base-devel gtk4 libadwaita
 ```
 
 Then build, try it, and install:
@@ -208,7 +230,7 @@ Reports from more laptops are the most useful contribution. Please open a [compa
 ### Making a release
 
 1. Bump the version in `Makefile`, `packaging/rpm/asus-control-center.spec` and `packaging/rpm/asuscraft-agent.spec` (with a `%changelog` entry in each), `debian/changelog` and the `<releases>` list in `data/io.github.asuscontrolcenter.AsusControlCenter.metainfo.xml`. `flatpak/verify-versions.sh` checks that they all agree.
-2. Commit, then tag and push: `git tag v1.2.7 && git push origin refactor/2.0 v1.2.7`.
+2. Commit, then tag and push: `git tag v1.2.8 && git push origin refactor/2.0 v1.2.8`.
 3. GitHub Actions builds the Fedora, EL 10 and Ubuntu packages and attaches them, with checksums, to the release for that tag.
 
 ## Credits and license

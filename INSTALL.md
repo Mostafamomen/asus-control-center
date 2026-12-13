@@ -1,14 +1,33 @@
 # Installation
 
-## Fedora (RPM)
+The app and the optional host agent are separate packages, in every format.
 
-Build the packages with `packaging/build-rpm.sh` (it builds both the app and
-the host agent), then install them:
+## Fedora / RHEL family (RPM)
+
+Build the packages with `packaging/build-rpm.sh`, then install:
 
 ```sh
-sudo dnf install ./dist/asus-control-center-1.2.7-*.rpm
-# optional: the host agent, needed by the Flatpak build
-sudo dnf install ./dist/asuscraft-agent-1.2.7-*.rpm
+sudo dnf install ./dist/asus-control-center-1.2.8-*.rpm
+sudo dnf install ./dist/asuscraft-agent-1.2.8-*.rpm    # optional
+```
+
+## Debian / Ubuntu / Mint (DEB)
+
+Build the packages with `packaging/build-deb.sh` on a Debian-based system,
+then install:
+
+```sh
+sudo apt install ./dist/asus-control-center_1.2.8_amd64.deb
+sudo apt install ./dist/asuscraft-agent_1.2.8_amd64.deb  # optional
+```
+
+## Arch Linux
+
+The PKGBUILDs live in `packaging/arch` (see its README):
+
+```sh
+cd packaging/arch/asus-control-center && makepkg -si
+cd ../asuscraft-agent && makepkg -si                     # optional
 ```
 
 ## From source
@@ -25,10 +44,23 @@ sudo make install
 `/usr/share/polkit-1/actions`, and the desktop entry, icons, metainfo and
 man page under `/usr/share`.
 
+The host agent (optional) installs separately:
+
+```sh
+make -C agent
+sudo make -C agent install
+```
+
+## Flatpak
+
+See [docs/flatpak-install.md](docs/flatpak-install.md).
+
 ## Uninstall
 
 ```sh
-sudo dnf remove asus-control-center asuscraft-agent
+sudo dnf remove asus-control-center asuscraft-agent   # Fedora
+sudo apt remove asus-control-center asuscraft-agent   # Debian-based
+sudo pacman -Rns asus-control-center asuscraft-agent  # Arch
 # or, for a source install:
 sudo make uninstall
 ```

@@ -1,5 +1,5 @@
 Name:           asuscraft-agent
-Version:        1.2.7
+Version:        1.2.8
 Release:        1%{?dist}
 Summary:        The ASUSCraft host agent: lets a sandboxed ASUSCraft reach the hardware
 
@@ -15,6 +15,9 @@ BuildRequires:  pkgconfig(glib-2.0)
 # Shell extension, to the desktop session.
 Requires:       glib2
 Requires:       polkit
+# the privileged helper and its polkit policy ship with the app package;
+# the agent is useless for hardware writes without them
+Recommends:     asus-control-center
 Recommends:     gnome-shell
 Suggests:       polkit-gnome
 
@@ -57,6 +60,11 @@ make -C agent
 %{_datadir}/asuscraft-agent/
 
 %changelog
+* Sun Dec 13 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.8-1
+- The host agent for ASUSCraft 1.2.8, released together with the app
+  (RPM, DEB and Arch packages).
+- The D-Bus interface version stays 1.0; the app checks it before
+  calling an agent and only one agent runs per session bus.
 * Sun Dec 13 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.7-1
 - The host agent for ASUSCraft 1.2.7, released together with the app.
 - One agent per session bus: a second instance refuses to take the name

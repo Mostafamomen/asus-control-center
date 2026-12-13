@@ -13,6 +13,6 @@ fi
 
 dpkg-buildpackage -us -uc -b
 mkdir -p dist
-mv ../asus-control-center_*.deb dist/
+mv ../asus-control-center_*.deb ../asuscraft-agent_*.deb dist/
 rm -f ../asus-control-center_*.buildinfo ../asus-control-center_*.changes
 ls -l dist/*.deb

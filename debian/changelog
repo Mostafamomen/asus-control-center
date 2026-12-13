@@ -1,3 +1,17 @@
+asus-control-center (1.2.8) unstable; urgency=medium
+
+  * ASUSCraft 1.2.8: a calmer, Apple-inspired interface with one token
+    palette, white rounded cards, hairline borders, restrained shadows and
+    ASUS blue as the only saturated colour; matching light and dark skins.
+  * The Display section keeps the panel information, hardware backlight,
+    eye-care and e-reading; the OLED dimming slider stays removed.
+  * Both the app and the host agent are shipped as Debian binary packages.
+  * Arch Linux PKGBUILDs and installation notes.
+  * Keep the 1.2.7 host-agent fixes: no client deadlock, one agent per
+    session bus, interface-version handshake and verified battery writes.
+
+ -- Mostafa Momen <mostafamomen6521@gmail.com>  Sun, 13 Dec 2026 18:00:00 +0300
+
 asus-control-center (1.2.7) unstable; urgency=medium
 
   * Controls and Scans: the two-section interface. The Display section no

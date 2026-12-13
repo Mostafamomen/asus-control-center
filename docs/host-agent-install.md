@@ -5,7 +5,7 @@ agent only adds the controls that need the machine itself.
 
 | | |
 |---|---|
-| Package | `asuscraft-agent` (RPM) |
+| Package | `asuscraft-agent` (RPM / DEB / Arch PKGBUILD) |
 | Binary | `/usr/libexec/asuscraft-agent/asuscraft-agent` |
 | Activation | `/usr/share/dbus-1/services/io.github.asuscontrolcenter.Agent.service` |
 | Bus | the session bus, as your own user |
@@ -42,6 +42,18 @@ or, from a built RPM in this repository:
 sudo dnf install ./dist/asuscraft-agent-*.rpm
 ```
 
+### Debian / Ubuntu / Mint
+
+```sh
+sudo apt install ./dist/asuscraft-agent_*_amd64.deb
+```
+
+### Arch Linux
+
+```sh
+cd packaging/arch/asuscraft-agent && makepkg -si
+```
+
 ### From source
 
 ```sh
@@ -57,11 +69,12 @@ That installs:
 - `/usr/share/dbus-1/services/io.github.asuscontrolcenter.Agent.service`
 - `/usr/share/asuscraft-agent/soft-brightness-plus/` (the bundled extension)
 
-### Build the RPM
+### Build the packages
 
 ```sh
-packaging/build-rpm.sh        # builds both the app and the agent
-ls -l dist/*.rpm
+packaging/build-rpm.sh        # Fedora: builds both the app and the agent
+packaging/build-deb.sh        # Debian-based: builds both .deb files
+ls -l dist/
 ```
 
 ## 3. Check that it works
@@ -102,7 +115,9 @@ The helper's whitelist and the polkit action id are **unchanged** — see
 ## 5. Remove it
 
 ```sh
-sudo dnf remove asuscraft-agent
+sudo dnf remove asuscraft-agent      # Fedora
+sudo apt remove asuscraft-agent      # Debian-based
+sudo pacman -Rns asuscraft-agent     # Arch
 # or
 sudo make -C agent uninstall
 ```
@@ -115,7 +130,8 @@ agent is not installed.
 | symptom | cause | what to do |
 |---|---|---|
 | *Not installed* in the app | the service file is missing | `ls /usr/share/dbus-1/services/io.github.asuscontrolcenter.Agent.service` |
-| *Not answering* | the agent started but did not reply | `journalctl --user -n 50 \| grep asuscraft-agent` |
+| *Not available* | the agent started but did not reply, or its interface version is not understood | `journalctl --user -n 50 \| grep asuscraft-agent`; `pkill -f asuscraft-agent` then retry |
+| a second agent exits with "already owned" | one agent per session bus is enforced | stop the running one: `pkill -f asuscraft-agent` |
 | the polkit prompt never appears | no authentication agent in the session | `systemctl --user status polkit-gnome` (or gnome-shell, which provides one) |
 | the prompt appears but the change fails | the helper is missing or old | run `./install.sh` |
 | the charge limit does not change | the firmware refused it | the helper exits with `4`; the app says so |

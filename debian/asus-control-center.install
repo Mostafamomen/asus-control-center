@@ -1,0 +1,8 @@
+usr/bin/asus-control-center
+usr/libexec/asus-control-center/*
+usr/share/applications/*.desktop
+usr/share/icons/hicolor/*
+usr/share/metainfo/*
+usr/share/man/man1/*
+usr/share/asus-control-center/*
+usr/share/polkit-1/actions/*.policy

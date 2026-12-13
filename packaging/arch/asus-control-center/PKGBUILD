@@ -1,0 +1,35 @@
+# Maintainer: Mostafa Momen <mostafamomen6521@gmail.com>
+# ASUSCraft - the application, the whitelist helper and the polkit policy.
+#
+# Build with:  makepkg -si
+# The source archive is the GitHub tag v$pkgver. Replace SKIP with the
+# archive's sha256 (updpkgsums) once the release is published.
+pkgname=asus-control-center
+pkgver=1.2.8
+pkgrel=1
+pkgdesc="Battery, performance, GPU and display controls for ASUS laptops"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Mostafamomen/asus-control-center"
+license=('GPL-3.0-or-later')
+depends=('gtk4' 'libadwaita' 'hicolor-icon-theme' 'polkit')
+makedepends=('gcc' 'make' 'pkgconf')
+optdepends=(
+  'asusctl: performance profiles and GPU MUX through asusd'
+  'supergfxctl: GPU mode helpers'
+  'iw: Wi-Fi information'
+  'asuscraft-agent: host agent for the Flatpak build'
+)
+provides=('asuscraft')
+conflicts=()
+source=("$pkgname-$pkgver.tar.gz::https://github.com/Mostafamomen/asus-control-center/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+  make VERSION="$pkgver"
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+  make install DESTDIR="$pkgdir" VERSION="$pkgver"
+}
