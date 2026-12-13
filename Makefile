@@ -1,7 +1,7 @@
 # ASUSCraft
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-VERSION  ?= 1.2.8
+VERSION  ?= 1.2.9
 CXX      ?= g++
 CXXFLAGS ?= -O2 -g -Wall -Wextra
 CXXFLAGS += -std=gnu++20
@@ -16,6 +16,9 @@ LIBEXECDIR ?= /usr/libexec
 POLKITDIR  ?= /usr/share/polkit-1/actions
 MANDIR     ?= $(DATADIR)/man
 APP_ID      = io.github.asuscontrolcenter.AsusControlCenter
+# The data install recipes change directory, so a relative DESTDIR would
+# be resolved inside data/. Resolve it against the repository root first.
+DATA_DEST   = $(if $(DESTDIR),$(abspath $(DESTDIR))$(DATADIR),$(DATADIR))
 
 SRCS = src/main.cpp \
        src/i18n/i18n.cpp \
@@ -24,6 +27,7 @@ SRCS = src/main.cpp \
        src/probe/sysinfo.cpp src/probe/load.cpp src/probe/devs.cpp \
        src/probe/desktop.cpp src/probe/cpuinfo.cpp src/probe/gpudev.cpp \
        src/probe/history.cpp \
+       src/diag/diag.cpp src/diag/diagreport.cpp src/diag/diaghistory.cpp \
        src/apps/apps.cpp src/apps/nvprocs.cpp \
        src/control/brightness.cpp src/control/ctl.cpp src/control/asusd.cpp \
        src/control/gfx.cpp src/control/muxreq.cpp src/control/softdim.cpp src/control/backlight.cpp \
@@ -31,7 +35,7 @@ SRCS = src/main.cpp \
        src/control/commands.cpp src/control/agent.cpp src/control/hostcmd.cpp \
        src/control/sbp_local.cpp src/control/nlsettings.cpp \
        src/user/user.cpp \
-       src/ui/window.cpp src/ui/controls.cpp src/ui/scans.cpp src/ui/home.cpp \
+       src/ui/window.cpp src/ui/controls.cpp src/ui/scans.cpp src/ui/home.cpp src/ui/health.cpp src/ui/gpu_manage.cpp \
        src/ui/monitor.cpp src/ui/battery_center.cpp src/ui/gpu_center.cpp \
        src/ui/apps_page.cpp src/ui/device_page.cpp \
        src/ui/theme.cpp src/ui/ring.cpp src/ui/pages.cpp src/ui/sysdiag.cpp \
@@ -56,6 +60,7 @@ test: $(BIN)
 	bash -n packaging/arch/asuscraft-agent/PKGBUILD
 	bash tests/helper-sandbox.sh
 	bash tests/theme-parity.sh
+	bash tests/install-staging.sh
 	./$(BIN) --self-test
 
 install: $(BIN)
@@ -78,7 +83,7 @@ install: $(BIN)
 	install -m0644 src/ui/theme.css src/ui/theme-dark.css assets/*.png \
 	  $(DESTDIR)$(DATADIR)/asus-control-center/
 	cd data && find soft-brightness-plus -type f -exec \
-	  install -Dm0644 {} $(DESTDIR)$(DATADIR)/asus-control-center/{} \;
+	  install -Dm0644 {} $(DATA_DEST)/asus-control-center/{} \;
 
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/$(BIN) \
@@ -107,6 +112,8 @@ uninstall:
 # the host, and the host agent invokes them.
 FLATPAK_PREFIX ?= /app
 FLATPAK_APP_ID = io.github.asuscontrolcenter.asuscraft
+# same relative-DESTDIR care as DATA_DEST above
+FLATPAK_DATA_DEST = $(if $(DESTDIR),$(abspath $(DESTDIR))$(FLATPAK_PREFIX),$(FLATPAK_PREFIX))
 
 install-flatpak: $(BIN)
 	install -Dm0755 $(BIN) $(DESTDIR)$(FLATPAK_PREFIX)/bin/$(BIN)
@@ -133,7 +140,7 @@ install-flatpak: $(BIN)
 	install -m0644 src/ui/theme.css src/ui/theme-dark.css assets/*.png \
 	  $(DESTDIR)$(FLATPAK_PREFIX)/share/asus-control-center/
 	cd data && find soft-brightness-plus -type f -exec \
-	  install -Dm0644 {} $(DESTDIR)$(FLATPAK_PREFIX)/share/asus-control-center/{} \;
+	  install -Dm0644 {} $(FLATPAK_DATA_DEST)/share/asus-control-center/{} \;
 	# the Soft Brightness Plus schema stays inside the Flatpak so the
 	# bundled extension's settings can still be read; the Display section
 	# no longer writes the dimming value.

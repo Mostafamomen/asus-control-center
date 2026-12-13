@@ -48,5 +48,44 @@ gboolean acc_gfx_integrated_supported (const AccGfxState *st);
 /* Pure helper for tests: TRUE when a modprobe.d text blacklists `nvidia`. */
 gboolean acc_gfx_text_blacklists_nvidia (const gchar *text);
 
+/* ---- advanced GPU management (read-mostly) -----------------------------
+ * The supported switching backend is supergfxctl, which talks to
+ * supergfxd. Every field is discovered: the tools may not be installed,
+ * the daemon may be stopped, and the supported modes differ per machine.
+ * Nothing here switches automatically: acc_gpu_set_mode() is only called
+ * after the user confirms in the UI. */
+typedef struct
+{
+  gboolean supergfxctl_installed;  /* /usr/bin/supergfxctl or $PATH        */
+  gboolean supergfxd_running;      /* org.supergfxctl.Daemon on system bus */
+  gchar    mode[48];              /* current mode, "" unknown             */
+  gchar    supported[160];        /* raw supported list, "" unknown       */
+  gchar    vendor[48];            /* dGPU vendor, "" unknown              */
+  gchar    status[48];            /* power status, "" unknown             */
+  gchar    pending_action[64];    /* "No action required" or a real one    */
+  gchar    pending_mode[48];      /* requested mode, "" unknown           */
+  gboolean switcheroo;            /* net.hadess.SwitcherooControl present  */
+  gint     switcheroo_gpus;       /* GPUs it lists, -1 unknown            */
+  gboolean nvidia_loaded;         /* the nvidia module is loaded          */
+  gchar    nvidia_version[32];
+  gboolean nouveau_loaded;
+} AccGpuManage;
+
+/* Read-only snapshot. The supergfxctl queries are cached for 10 seconds
+ * so the 2-second UI refresh never spawns them repeatedly. */
+void     acc_gpu_manage_read (AccGpuManage *out);
+
+/* Parse "[Integrated, Hybrid, AsusMuxDgpu]" (or a plain comma list) into
+ * a NULL-terminated strv. Caller frees with g_strfreev(). */
+gchar  **acc_gpu_mode_list (const gchar *supported);
+
+/* Pure helpers, unit-tested. */
+gboolean acc_gpu_mode_token_ok (const gchar *mode);
+gboolean acc_gpu_mode_supported (const gchar *supported, const gchar *mode);
+
+/* Switch through supergfxctl after the caller's explicit confirmation.
+ * Returns FALSE and sets *err when the tool refuses or is missing. */
+gboolean acc_gpu_set_mode (const gchar *mode, gchar **err);
+
 G_END_DECLS
 #endif

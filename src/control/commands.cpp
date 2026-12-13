@@ -27,6 +27,7 @@ static const gchar *const p_kread[]     = { "kreadconfig6", "kreadconfig5", NULL
 static const gchar *const p_kwrite[]    = { "kwriteconfig6", "kwriteconfig5", NULL };
 static const gchar *const p_qdbus[]     = { "qdbus6", "qdbus", "qdbus-qt6", "qdbus-qt5", NULL };
 static const gchar *const p_nvidia[]    = { "nvidia-smi", NULL };
+static const gchar *const p_supergfx[]  = { "supergfxctl", NULL };
 
 static const gchar *const t_service[] = { "is-active", "@ARG", NULL };
 static const gchar *const t_service_en[] = { "is-enabled", "@ARG", NULL };
@@ -36,6 +37,7 @@ static const gchar *const t_fwupd[]   = { "get-updates", "--no-unreported-check"
 static const gchar *const t_flatpak[] = { "remote-ls", "--updates",
                                           "--columns=application", NULL };
 static const gchar *const t_smart[]   = { "-H", "@ARG", NULL };
+static const gchar *const t_smart_data[] = { "-A", "-H", "-j", "@ARG", NULL };
 static const gchar *const t_journal[] = { "--no-pager", "-q", "-o", "cat", "-b", "@ARG",
                                           "-g", "gpu_mux_mode|GPU settings|current_value",
                                           NULL };
@@ -54,6 +56,13 @@ static const gchar *const t_nvidia_apps[] = {
   "--query-compute-apps=pid,process_name,used_memory",
   "--format=csv,noheader,nounits", NULL
 };
+static const gchar *const t_sg_get[]       = { "-g", NULL };
+static const gchar *const t_sg_supported[] = { "-s", NULL };
+static const gchar *const t_sg_status[]    = { "-S", NULL };
+static const gchar *const t_sg_vendor[]    = { "-V", NULL };
+static const gchar *const t_sg_pend_act[]  = { "-p", NULL };
+static const gchar *const t_sg_pend_mod[]  = { "-P", NULL };
+static const gchar *const t_sg_set[]       = { "-m", "@ARG", NULL };
 
 static const AccCmdDef k_cmds[] = {
   { "service-active",        p_systemctl, t_service,      0, "service" },
@@ -62,12 +71,20 @@ static const AccCmdDef k_cmds[] = {
   { "firmware-updates",      p_fwupd,     t_fwupd,       30, NULL       },
   { "flatpak-updates",       p_flatpak,   t_flatpak,     30, NULL       },
   { "smart-health",          p_smartctl,  t_smart,        0, "device"  },
+  { "smart-data",            p_smartctl,  t_smart_data,   0, "device"  },
   { "journal-mux",           p_journal,   t_journal,      0, "bootid"  },
   { "nightlight-kde-get",    p_kread,     t_kread,        0, NULL       },
   { "nightlight-kde-set",    p_kwrite,    t_kwrite,       0, "bool"    },
   { "nightlight-kde-reload", p_qdbus,     t_qdbus,        0, "bool"    },
   { "nvidia-smi",            p_nvidia,    t_nvidia,       0, NULL       },
   { "nvidia-apps",           p_nvidia,    t_nvidia_apps,  0, NULL       },
+  { "supergfx-get",          p_supergfx,  t_sg_get,       0, NULL       },
+  { "supergfx-supported",    p_supergfx,  t_sg_supported, 0, NULL       },
+  { "supergfx-status",       p_supergfx,  t_sg_status,    0, NULL       },
+  { "supergfx-vendor",       p_supergfx,  t_sg_vendor,    0, NULL       },
+  { "supergfx-pending-action", p_supergfx, t_sg_pend_act, 0, NULL       },
+  { "supergfx-pending-mode", p_supergfx,  t_sg_pend_mod,  0, NULL       },
+  { "supergfx-set",          p_supergfx,  t_sg_set,       0, "gfxmode"  },
 };
 
 /* The network-backed tools are bounded with /usr/bin/timeout, exactly the
@@ -267,6 +284,19 @@ acc_command_arg_ok (AccCommand id, const gchar *arg)
 
   if (g_strcmp0 (kind, "bool") == 0)
     return g_strcmp0 (arg, "true") == 0 || g_strcmp0 (arg, "false") == 0;
+
+  if (g_strcmp0 (kind, "gfxmode") == 0)
+    {
+      /* a supergfxctl mode token (Integrated, Hybrid, AsusMuxDgpu, ...):
+       * letters and digits only, never an option or a shell word. The UI
+       * additionally checks it against the modes the daemon reports. */
+      if (strlen (arg) > 24 || !g_ascii_isalpha (arg[0]))
+        return FALSE;
+      for (const gchar *c = arg; *c; c++)
+        if (!g_ascii_isalnum (*c))
+          return FALSE;
+      return TRUE;
+    }
 
   return FALSE;
 }

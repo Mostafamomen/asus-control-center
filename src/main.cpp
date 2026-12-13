@@ -27,6 +27,7 @@
 #include "probe/devs.h"
 #include "probe/gpudev.h"
 #include "probe/battery.h"
+#include "diag/diag.h"
 #include "probe/cpuinfo.h"
 #include "probe/dmi.h"
 #include "probe/hwmon.h"
@@ -762,6 +763,25 @@ unit_checks (void)
             "a NULL candidate list is safe");
   }
 
+  g_print ("the GPU management helpers\n");
+  expect (acc_gpu_mode_token_ok ("Hybrid")
+          && acc_gpu_mode_token_ok ("AsusMuxDgpu"),
+          "supergfxctl mode names are accepted");
+  expect (!acc_gpu_mode_token_ok ("-m") && !acc_gpu_mode_token_ok ("bad mode")
+          && !acc_gpu_mode_token_ok ("") && !acc_gpu_mode_token_ok (NULL),
+          "options, spaces and empty names are refused");
+  {
+    gchar **l = acc_gpu_mode_list ("[Integrated, Hybrid, AsusMuxDgpu]");
+    expect (g_strv_length (l) == 3 && g_strcmp0 (l[0], "Integrated") == 0
+            && g_strcmp0 (l[2], "AsusMuxDgpu") == 0,
+            "the supergfxctl supported list is parsed");
+    expect (acc_gpu_mode_supported ("[Integrated, Hybrid]", "hybrid"),
+            "the supported-mode check is case-insensitive");
+    expect (!acc_gpu_mode_supported ("[Integrated, Hybrid]", "Vfio"),
+            "a mode the daemon did not list is refused");
+    g_strfreev (l);
+  }
+
   g_print ("the host agent protocol handshake\n");
   expect (acc_agent_proto_ok ("1.0"), "the current agent version is accepted");
   expect (acc_agent_proto_ok (" 1.2 "), "a newer minor version is accepted");
@@ -828,6 +848,121 @@ unit_checks (void)
   expect (acc_command_id ((AccCommand) 9999) == NULL,
           "an out-of-range command has no id");
 
+  g_print ("the diagnostics classifiers\n");
+  expect (acc_diag_classify_temp (-1, 85, 100) == ACC_DIAG_NOT_TESTED,
+          "an unknown temperature is not tested");
+  expect (acc_diag_classify_temp (60, 85, 100) == ACC_DIAG_HEALTHY,
+          "a cool temperature is healthy");
+  expect (acc_diag_classify_temp (90, 85, 100) == ACC_DIAG_ATTENTION,
+          "a warm temperature needs attention");
+  expect (acc_diag_classify_temp (101, 85, 100) == ACC_DIAG_PROBLEM,
+          "a temperature over the critical threshold is a problem");
+  expect (acc_diag_classify_storage_used (-1) == ACC_DIAG_NOT_TESTED,
+          "unknown storage use is not tested");
+  expect (acc_diag_classify_storage_used (50) == ACC_DIAG_HEALTHY
+          && acc_diag_classify_storage_used (85) == ACC_DIAG_ATTENTION
+          && acc_diag_classify_storage_used (96) == ACC_DIAG_PROBLEM,
+          "storage use maps to three measured states");
+  expect (acc_diag_classify_battery_health (-1) == ACC_DIAG_NOT_TESTED
+          && acc_diag_classify_battery_health (90) == ACC_DIAG_HEALTHY
+          && acc_diag_classify_battery_health (70) == ACC_DIAG_ATTENTION
+          && acc_diag_classify_battery_health (50) == ACC_DIAG_PROBLEM,
+          "battery health maps to four states honestly");
+
+  g_print ("the diagnostics report, PDF and history\n");
+  {
+    gchar *dir = g_dir_make_tmp ("acc-diag-XXXXXX", NULL);
+    expect (dir != NULL, "a temporary history directory is created");
+    gchar *hpath = g_build_filename (dir, "20990101-000000.diag", NULL);
+    const gchar *sample =
+      "asuscraft-diag\t1\n"
+      "H\tstamp\t2099-01-01 00:00:00\n"
+      "H\tscope\t63\n"
+      "H\tsummary\t1 healthy, 0 attention, 0 problem, 1 not tested\n"
+      "H\thost_model\tTest Laptop\n"
+      "H\thost_vendor\tTest Vendor\n"
+      "H\thost_bios\t1.0\n"
+      "H\tos\tTest OS\n"
+      "H\tkernel\t6.0\n"
+      "H\tcpu\tTest CPU\n"
+      "H\tcores\t4\n"
+      "H\tthreads\t8\n"
+      "H\tram_gb\t16.00\n"
+      "R\ttest.one\t0\t0\tFirst check\tdetected A\tdetail A\t\n"
+      "R\ttest.two\t1\t3\tSecond check\tdetected B\tdetail B\tdo something\n";
+    expect (g_file_set_contents (hpath, sample, -1, NULL),
+            "a sample history file is written");
+    acc_diag_history_set_dir (dir);
+
+    GPtrArray *list = acc_diag_history_list ();
+    expect (list->len == 1, "the history lists the saved scan");
+    if (list->len == 1)
+      {
+        AccDiagEntry *e = (AccDiagEntry *) g_ptr_array_index (list, 0);
+        expect (g_strcmp0 (e->stamp, "2099-01-01 00:00:00") == 0,
+                "the history keeps the scan date");
+      }
+    acc_diag_history_free_list (list);
+
+    AccDiagReport *rep = acc_diag_history_load ("20990101-000000");
+    expect (rep != NULL && rep->results->len == 2,
+            "the history report loads with both checks");
+    gchar *txt = acc_diag_text (rep);
+    expect (txt && strstr (txt, "ASUSCraft PC Health report")
+            && strstr (txt, "First check") && strstr (txt, "Not Tested"),
+            "the text report carries the measured results");
+    g_free (txt);
+
+    gchar *pdf = g_build_filename (dir, "report.pdf", NULL);
+    gchar *err = NULL;
+    expect (acc_diag_pdf_save (rep, pdf, &err), "the PDF report is generated");
+    gchar *pdfdata = NULL;
+    gsize pdflen = 0;
+    expect (g_file_get_contents (pdf, &pdfdata, &pdflen, NULL)
+            && pdflen > 800 && strncmp (pdfdata, "%PDF", 4) == 0,
+            "the PDF has a real header and content");
+    g_free (pdfdata);
+    g_free (err);
+
+    gchar *saved = NULL;
+    expect (acc_diag_history_save (rep, &saved, &err),
+            "the loaded report is saved again");
+    if (saved)
+      {
+        gchar *sp = g_build_filename (dir, "20990101-000000-2.diag", NULL);
+        GStatBuf st;
+        expect (g_stat (sp, &st) == 0 && (st.st_mode & 0777) == 0600,
+                "history files are private (0600)");
+        g_free (sp);
+      }
+    GPtrArray *list2 = acc_diag_history_list ();
+    expect (list2->len == 2, "the second save appears in the history");
+    acc_diag_history_free_list (list2);
+
+    AccDiagReport *again = saved ? acc_diag_history_load (saved) : NULL;
+    gchar *cmp = acc_diag_compare (rep, again);
+    expect (cmp && strstr (cmp, "2 unchanged") && strstr (cmp, "0 changed"),
+            "comparing two identical scans finds no change");
+    g_free (cmp);
+    acc_diag_report_free (again);
+
+    expect (saved && acc_diag_history_delete (saved, &err),
+            "one history entry is deleted");
+    GPtrArray *list3 = acc_diag_history_list ();
+    expect (list3->len == 1, "the deleted entry is gone");
+    acc_diag_history_free_list (list3);
+
+    acc_diag_report_free (rep);
+    acc_diag_history_set_dir (NULL);
+    g_free (saved);
+    g_free (err);
+    g_free (pdf);
+    g_remove (hpath);
+    g_rmdir (dir);
+    g_free (hpath);
+    g_free (dir);
+  }
+
   g_print ("the display output summary\n");
   {
     DisplayOut o;
@@ -874,6 +1009,33 @@ main (int argc, char **argv)
       acc_brightness_shutdown ();
       /* non-zero so `make test` fails when the sign-in crypto self-test is broken */
       return acc_user_selftest () ? 0 : 1;
+    }
+
+  /* headless diagnostics: the same engine the PC Health page uses, with no
+   * GUI. `--diag` prints the report, `--diag-pdf FILE` also writes the PDF. */
+  if (argc > 1 && (strcmp (argv[1], "--diag") == 0
+                   || strcmp (argv[1], "--diag-pdf") == 0))
+    {
+      AccDiagReport *rep = acc_diag_run (ACC_DIAG_ALL);
+      gchar *txt = acc_diag_text (rep);
+      g_print ("%s\n", txt ? txt : "");
+      g_free (txt);
+      gint rc = 0;
+      if (strcmp (argv[1], "--diag-pdf") == 0 && argc > 2)
+        {
+          gchar *err = NULL;
+          if (!acc_diag_pdf_save (rep, argv[2], &err))
+            {
+              g_printerr ("PDF not written: %s\n", err ? err : "?");
+              rc = 1;
+            }
+          else
+            g_print ("PDF written to %s\n", argv[2]);
+          g_free (err);
+        }
+      acc_diag_report_free (rep);
+      acc_brightness_shutdown ();
+      return rc;
     }
 
   /* --page <name> and --screenshot <dir> are developer conveniences for

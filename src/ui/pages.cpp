@@ -13,6 +13,7 @@
 #include "specs.h"
 #include "monitor.h"
 #include "battery_center.h"
+#include "gpu_manage.h"
 #include "gpu_center.h"
 #include "../i18n/i18n.h"
 #include "../control/backlight.h"
@@ -774,6 +775,7 @@ acc_page_gpu (AccUI *u)
     gtk_box_append (GTK_BOX (gr0), ctl);
   }
   gtk_box_append (GTK_BOX (li), gr0);
+  gtk_box_append (GTK_BOX (li), acc_gpu_manage_card ());
 
   /* read-only telemetry; each row is "—" when the tool cannot read it */
   f_gpu_bar = gtk_progress_bar_new ();
@@ -1953,6 +1955,8 @@ refresh_gpu (void)
         }
     }
 
+  if (group_visible ("gpu"))
+    acc_gpu_manage_refresh ();
 }
 
 static void
@@ -2170,6 +2174,7 @@ acc_page_teardown (void)
   acc_monitor_teardown ();
   acc_battery_center_teardown ();
   acc_gpu_center_teardown ();
+  acc_gpu_manage_teardown ();
   s_sync = FALSE;
   f_bat_ring = NULL; f_perf_ring = NULL;
   f_bat_status = f_bat_whnow = f_bat_whf = f_bat_cyc = NULL;

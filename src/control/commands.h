@@ -25,12 +25,23 @@ typedef enum {
   ACC_CMD_FIRMWARE_UPDATES,    /* fwupdmgr get-updates          */
   ACC_CMD_FLATPAK_UPDATES,     /* flatpak remote-ls --updates   */
   ACC_CMD_SMART_HEALTH,        /* smartctl -H <device>          */
+  ACC_CMD_SMART_DATA,          /* smartctl -A -H -j <device>    */
   ACC_CMD_JOURNAL_MUX,        /* journalctl -b <bootid> -g ... */
   ACC_CMD_NL_KDE_GET,          /* kreadconfig --file kwinrc ... */
   ACC_CMD_NL_KDE_SET,          /* kwriteconfig --file kwinrc... */
   ACC_CMD_NL_KDE_RELOAD,       /* qdbus org.kde.KWin ...        */
   ACC_CMD_NVIDIA_SMI,         /* nvidia-smi --query-gpu=...    */
   ACC_CMD_NVIDIA_APPS,        /* nvidia-smi --query-compute-apps=... */
+  /* supergfxctl: the supported switching backend. The first six are
+   * read-only queries; the last one is a mode switch and is only ever
+   * reached after an explicit confirmation in the UI. */
+  ACC_CMD_SUPERGFX_GET,
+  ACC_CMD_SUPERGFX_SUPPORTED,
+  ACC_CMD_SUPERGFX_STATUS,
+  ACC_CMD_SUPERGFX_VENDOR,
+  ACC_CMD_SUPERGFX_PENDING_ACTION,
+  ACC_CMD_SUPERGFX_PENDING_MODE,
+  ACC_CMD_SUPERGFX_SET,
   ACC_CMD_COUNT
 } AccCommand;
 

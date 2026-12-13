@@ -225,3 +225,211 @@ acc_gfx_integrated_supported (const AccGfxState *st)
   (void) st;
   return FALSE;
 }
+
+/* ------------------------------------------------- advanced management -- */
+
+#define GPU_MANAGE_TTL_US (10 * G_USEC_PER_SEC)
+
+gboolean
+acc_gpu_mode_token_ok (const gchar *mode)
+{
+  if (!mode || !*mode || strlen (mode) > 24 || !g_ascii_isalpha (mode[0]))
+    return FALSE;
+  for (const gchar *c = mode; *c; c++)
+    if (!g_ascii_isalnum (*c))
+      return FALSE;
+  return TRUE;
+}
+
+gchar **
+acc_gpu_mode_list (const gchar *supported)
+{
+  GPtrArray *v = g_ptr_array_new ();
+  if (supported && *supported)
+    {
+      gchar *s = g_strdup (supported);
+      /* "[Integrated, Hybrid]" -> "Integrated, Hybrid" */
+      g_strdelimit (s, "[]", ' ');
+      gchar **parts = g_strsplit_set (s, ",", -1);
+      for (guint i = 0; parts[i]; i++)
+        {
+          gchar *t = g_strstrip (parts[i]);
+          if (*t && acc_gpu_mode_token_ok (t))
+            g_ptr_array_add (v, g_strdup (t));
+        }
+      g_strfreev (parts);
+      g_free (s);
+    }
+  g_ptr_array_add (v, NULL);
+  return (gchar **) g_ptr_array_free (v, FALSE);
+}
+
+gboolean
+acc_gpu_mode_supported (const gchar *supported, const gchar *mode)
+{
+  if (!mode || !*mode)
+    return FALSE;
+  gchar **list = acc_gpu_mode_list (supported);
+  gboolean ok = FALSE;
+  for (int i = 0; list[i] && !ok; i++)
+    ok = g_ascii_strcasecmp (list[i], mode) == 0;
+  g_strfreev (list);
+  return ok;
+}
+
+/* Run one of the fixed supergfxctl queries and copy its first line. */
+static void
+sg_query (AccCommand id, gchar *out, gsize len)
+{
+  out[0] = '\0';
+  gchar *o = NULL, *e = NULL;
+  gint code = -1;
+  AccHostHow how = ACC_HOST_UNAVAILABLE;
+  if (acc_host_run (id, NULL, &o, &code, &how, &e) && o)
+    {
+      gchar *s = g_strstrip (o);
+      gchar *nl = strchr (s, '\n');
+      if (nl)
+        *nl = '\0';
+      g_strlcpy (out, s, len);
+    }
+  g_free (o);
+  g_free (e);
+}
+
+static gboolean
+module_loaded (const gchar *name)
+{
+  gchar *txt = NULL;
+  if (!g_file_get_contents ("/proc/modules", &txt, NULL, NULL) || !txt)
+    return FALSE;
+  gchar *needle = g_strdup_printf ("%s ", name);
+  gboolean found = FALSE;
+  gchar **lines = g_strsplit (txt, "\n", -1);
+  for (guint i = 0; lines[i] && !found; i++)
+    found = g_str_has_prefix (lines[i], needle);
+  g_strfreev (lines);
+  g_free (needle);
+  g_free (txt);
+  return found;
+}
+
+/* switcheroo-control is the D-Bus service that tells applications which
+ * GPU to use; read-only here. */
+static void
+switcheroo_probe (AccGpuManage *o)
+{
+  o->switcheroo = FALSE;
+  o->switcheroo_gpus = -1;
+  GDBusConnection *bus = g_bus_get_sync (G_BUS_TYPE_SYSTEM, NULL, NULL);
+  if (!bus)
+    return;
+  const gchar *name = "net.hadess.SwitcherooControl";
+  GVariant *r = g_dbus_connection_call_sync
+    (bus, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+     "org.freedesktop.DBus", "NameHasOwner", g_variant_new ("(s)", name),
+     G_VARIANT_TYPE ("(b)"), G_DBUS_CALL_FLAGS_NONE, 800, NULL, NULL);
+  gboolean owned = FALSE;
+  if (r)
+    {
+      g_variant_get (r, "(b)", &owned);
+      g_variant_unref (r);
+    }
+  o->switcheroo = owned;
+  if (owned)
+    {
+      r = g_dbus_connection_call_sync
+        (bus, name, "/net/hadess/SwitcherooControl",
+         "org.freedesktop.DBus.Properties", "Get",
+         g_variant_new ("(ss)", name, "GPUs"), G_VARIANT_TYPE ("(v)"),
+         G_DBUS_CALL_FLAGS_NONE, 800, NULL, NULL);
+      if (r)
+        {
+          GVariant *v = NULL;
+          g_variant_get (r, "(v)", &v);
+          if (v && g_variant_is_of_type (v, G_VARIANT_TYPE ("aa{sv}")))
+            o->switcheroo_gpus = (gint) g_variant_n_children (v);
+          if (v)
+            g_variant_unref (v);
+          g_variant_unref (r);
+        }
+    }
+  g_object_unref (bus);
+}
+
+void
+acc_gpu_manage_read (AccGpuManage *out)
+{
+  static AccGpuManage s_cache;
+  static gint64 s_at = 0;
+  static GMutex lock;
+
+  if (!out)
+    return;
+
+  g_mutex_lock (&lock);
+  gint64 now = g_get_monotonic_time ();
+  if (!s_at || now - s_at > GPU_MANAGE_TTL_US)
+    {
+      memset (&s_cache, 0, sizeof s_cache);
+      s_cache.supergfxctl_installed =
+        g_find_program_in_path ("supergfxctl") != NULL;
+      gchar *cli = g_find_program_in_path ("supergfxctl");
+      g_free (cli);
+      s_cache.supergfxd_running = supergfxd_owned ();
+
+      if (s_cache.supergfxctl_installed && s_cache.supergfxd_running)
+        {
+          sg_query (ACC_CMD_SUPERGFX_GET, s_cache.mode, sizeof s_cache.mode);
+          sg_query (ACC_CMD_SUPERGFX_SUPPORTED, s_cache.supported,
+                    sizeof s_cache.supported);
+          sg_query (ACC_CMD_SUPERGFX_STATUS, s_cache.status,
+                    sizeof s_cache.status);
+          sg_query (ACC_CMD_SUPERGFX_VENDOR, s_cache.vendor,
+                    sizeof s_cache.vendor);
+          sg_query (ACC_CMD_SUPERGFX_PENDING_ACTION, s_cache.pending_action,
+                    sizeof s_cache.pending_action);
+          sg_query (ACC_CMD_SUPERGFX_PENDING_MODE, s_cache.pending_mode,
+                    sizeof s_cache.pending_mode);
+        }
+
+      s_cache.nvidia_loaded = module_loaded ("nvidia");
+      s_cache.nouveau_loaded = module_loaded ("nouveau");
+      gchar *ver = acc_read_trim ("/sys/module/nvidia/version");
+      g_strlcpy (s_cache.nvidia_version, ver ? ver : "",
+                 sizeof s_cache.nvidia_version);
+      g_free (ver);
+
+      switcheroo_probe (&s_cache);
+      s_at = now;
+    }
+  *out = s_cache;
+  g_mutex_unlock (&lock);
+}
+
+gboolean
+acc_gpu_set_mode (const gchar *mode, gchar **err)
+{
+  if (err)
+    *err = NULL;
+  if (!acc_gpu_mode_token_ok (mode))
+    {
+      if (err)
+        *err = g_strdup ("invalid graphics mode");
+      return FALSE;
+    }
+
+  gchar *out = NULL, *e = NULL;
+  gint code = -1;
+  AccHostHow how = ACC_HOST_UNAVAILABLE;
+  gboolean ran = acc_host_run (ACC_CMD_SUPERGFX_SET, mode, &out, &code, &how,
+                               &e);
+  gboolean ok = ran && code == 0;
+  if (!ok && err)
+    *err = g_strdup (e && *e ? e
+                    : out && *out ? out
+                    : "supergfxctl refused the mode change");
+  g_free (out);
+  g_free (e);
+  return ok;
+}

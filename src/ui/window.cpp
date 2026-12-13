@@ -12,6 +12,7 @@
 #include "window.h"
 #include "controls.h"
 #include "home.h"
+#include "health.h"
 #include "scans.h"
 #include "pages.h"
 #include "theme.h"
@@ -29,7 +30,7 @@
 
 /* set by the Makefile from VERSION */
 #ifndef ACC_VERSION
-#define ACC_VERSION "1.2.8"
+#define ACC_VERSION "1.2.9"
 #endif
 
 #define APP_ID "io.github.asuscontrolcenter.AsusControlCenter"
@@ -234,6 +235,10 @@ resolve_page (const gchar *page)
     return NULL;
   if (g_strcmp0 (page, "home") == 0)
     return "home";
+  if (g_strcmp0 (page, "health") == 0
+      || g_strcmp0 (page, "pchealth") == 0
+      || g_strcmp0 (page, "pc-health") == 0)
+    return "health";
   if (g_strcmp0 (page, "controls") == 0
       || g_strcmp0 (page, "customization") == 0
       || g_strcmp0 (page, "battery") == 0
@@ -604,7 +609,8 @@ render_widget_png (GtkWidget *w, const gchar *path)
   GskRenderNode *node = gtk_snapshot_free_to_node (snapshot);
   if (!node)
     {
-      g_printerr ("screenshot %s: nothing to render\n", path);
+      /* the window may still be mapping on the first page: the caller
+       * retries once, so this is not an error yet */
       g_object_unref (paintable);
       return FALSE;
     }
@@ -643,6 +649,7 @@ capture_pages (const gchar *dir)
 {
   static const struct { const gchar *page; const gchar *name; } shots[] = {
     { "home",        "home"        },
+    { "health",      "health"      },
     { "battery",     "battery"     },
     { "gpu",         "gpu"         },
     { "performance", "performance" },
@@ -674,7 +681,10 @@ capture_pages (const gchar *dir)
           gtk_widget_queue_draw (g_root);
           pump_context (1000);
           if (!render_widget_png (g_root, path))
-            s_shot_failed = TRUE;
+            {
+              g_printerr ("screenshot %s failed\n", path);
+              s_shot_failed = TRUE;
+            }
         }
       g_free (path);
     }
@@ -865,6 +875,9 @@ acc_ui_boot (GtkApplication *app)
    * children, so no page is ever rebuilt by navigating. */
   gtk_list_box_append (nav, mk_nav_row ("go-home-symbolic", ACC_T_NAV_HOME,
                                         "home", NULL, 10, NULL));
+  gtk_list_box_append (nav, mk_nav_row ("utilities-system-monitor-symbolic",
+                                        ACC_T_NAV_HEALTH, "health", NULL, 10,
+                                        NULL));
   g_ctrl_parent = mk_nav_row ("emblem-system-symbolic", ACC_T_NAV_CONTROLS,
                               "controls", NULL, 10, &g_ctrl_arrow);
   gtk_list_box_append (nav, g_ctrl_parent);
@@ -900,6 +913,7 @@ acc_ui_boot (GtkApplication *app)
   gtk_widget_add_css_class (stack, "pagepanel");
   gtk_widget_set_overflow (stack, GTK_OVERFLOW_HIDDEN);
   gtk_stack_add_named (GTK_STACK (stack), acc_home_page (ui), "home");
+  gtk_stack_add_named (GTK_STACK (stack), acc_health_page (ui), "health");
   gtk_stack_add_named (GTK_STACK (stack), acc_controls_page (ui), "controls");
   gtk_stack_add_named (GTK_STACK (stack), acc_scans_page (ui), "scans");
   gtk_stack_set_visible_child_name (GTK_STACK (stack), "home");
@@ -999,6 +1013,7 @@ void
 acc_ui_destroy (void)
 {
   acc_home_teardown ();
+  acc_health_teardown ();
   acc_page_teardown ();
   acc_controls_teardown ();
   acc_scans_teardown ();

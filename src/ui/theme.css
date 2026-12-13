@@ -566,3 +566,13 @@ button.home-secondary label { color: @accent; }
 .home-info-icon { color: @accent; }
 .home-info-label { font-size: 11px; font-weight: 600; color: @text_secondary; }
 .home-info-value { font-size: 13px; font-weight: 600; color: @text; }
+
+/* ============ PC Health ============ */
+.diagrow {
+  padding: 8px 0;
+  border-bottom: 1px solid @border;
+}
+.diagrow:last-child { border-bottom: none; }
+.diagaction { color: @accent; font-size: 12px; font-weight: 600; }
+.histrow { padding: 6px 8px; border-radius: 10px; }
+.histrow:hover { background: @card_alt; }

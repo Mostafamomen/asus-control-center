@@ -41,6 +41,24 @@ uevent_value (const gchar *dir, const gchar *key)
   return found;
 }
 
+static gboolean
+slot_present (GpuDev *out, gint n, const gchar *slot)
+{
+  for (gint i = 0; i < n; i++)
+    if (g_strcmp0 (out[i].slot, slot) == 0)
+      return TRUE;
+  return FALSE;
+}
+
+/* "0x10de" + "0x28a1" -> "10DE:28A1" */
+static gchar *
+pci_id_text (const gchar *vendor, const gchar *device)
+{
+  guint v = vendor ? (guint) g_ascii_strtoull (vendor, NULL, 0) : 0;
+  guint d = device ? (guint) g_ascii_strtoull (device, NULL, 0) : 0;
+  return g_strdup_printf ("%04X:%04X", v, d);
+}
+
 gint
 gpudev_read (GpuDev *out, gint max)
 {
@@ -92,6 +110,67 @@ gpudev_read (GpuDev *out, gint max)
       n++;
     }
   g_dir_close (d);
+
+  /* A GPU without a loaded DRM driver has no cardN node (for example the
+   * NVIDIA dGPU under nouveau-less runtime power management). The PCI bus
+   * still lists it, so add every display controller that the DRM scan did
+   * not already cover. This keeps "no GPU found" for machines that really
+   * have none. */
+  GDir *pd = g_dir_open ("/sys/bus/pci/devices", 0, NULL);
+  if (pd)
+    {
+      const gchar *pname;
+      while (n < max && (pname = g_dir_read_name (pd)))
+        {
+          gchar *dir = g_build_filename ("/sys/bus/pci/devices", pname, NULL);
+          gchar *cp = g_build_filename (dir, "class", NULL);
+          gchar *cls = acc_read_trim (cp);
+          g_free (cp);
+          if (!cls || !g_str_has_prefix (cls, "0x03")
+              || slot_present (out, n, pname))
+            {
+              g_free (cls);
+              g_free (dir);
+              continue;
+            }
+
+          gchar *vp = g_build_filename (dir, "vendor", NULL);
+          gchar *dp = g_build_filename (dir, "device", NULL);
+          gchar *vendor = acc_read_trim (vp);
+          gchar *device = acc_read_trim (dp);
+          g_free (vp);
+          g_free (dp);
+
+          gchar *pci = pci_id_text (vendor, device);
+          gchar *drvlink = g_build_filename (dir, "driver", NULL);
+          gchar *drvpath = g_file_read_link (drvlink, NULL);
+          gchar *drv = drvpath ? g_path_get_basename (drvpath) : g_strdup ("");
+
+          GpuDev *o = &out[n];
+          memset (o, 0, sizeof *o);
+          g_strlcpy (o->vendor, vendor_name (pci), sizeof o->vendor);
+          g_strlcpy (o->driver, drv, sizeof o->driver);
+          g_strlcpy (o->slot, pname, sizeof o->slot);
+          g_strlcpy (o->pci_id, pci, sizeof o->pci_id);
+          o->is_nvidia = g_ascii_strncasecmp (o->vendor, "NVIDIA", 6) == 0;
+          o->is_intel = g_ascii_strncasecmp (o->vendor, "Intel", 5) == 0;
+          if (o->is_nvidia && g.ok && g.short_name[0])
+            g_strlcpy (o->name, g.short_name, sizeof o->name);
+          else
+            g_strlcpy (o->name, o->vendor, sizeof o->name);
+          n++;
+
+          g_free (drv);
+          g_free (drvpath);
+          g_free (drvlink);
+          g_free (pci);
+          g_free (vendor);
+          g_free (device);
+          g_free (cls);
+          g_free (dir);
+        }
+      g_dir_close (pd);
+    }
   return n;
 }
 

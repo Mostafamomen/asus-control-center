@@ -287,6 +287,22 @@ static const gchar *const EN[] = {
   "Healthy",
   "Attention needed",
   "Not run yet",
+  /* 1.2.9: PC Health dashboard and GPU management */
+  "PC Health",
+  "What was measured, what was found, and what to do about it.",
+  "Quick scan", "Full scan", "Battery scan", "Graphics scan",
+  "Storage scan", "Security scan",
+  "Scanning…", "Last scan", "No scan yet",
+  "Save PDF…", "History", "No saved scans yet.",
+  "Open", "Compare", "Delete",
+  "Problem", "Not Tested",
+  "Report saved", "Could not save the report", "Save the PC Health report",
+  "GPU management", "Switching backend", "Available modes", "Driver",
+  "Power state", "Switch mode…", "Switch the graphics mode?",
+  "The screen may switch off briefly and you will have to log out or "
+  "reboot. Save your work first.",
+  "Switch",
+  "supergfxctl is not installed; the firmware MUX controls are still used.",
 };
 
 static const gchar *const AR[] = {
@@ -570,6 +586,22 @@ static const gchar *const AR[] = {
   "سليم",
   "يحتاج انتباهًا",
   "لم يُشغَّل بعد",
+  /* 1.2.9: PC Health dashboard and GPU management */
+  "صحة الحاسوب",
+  "ما تم قياسه وما تم العثور عليه وما ينبغي فعله.",
+  "فحص سريع", "فحص كامل", "فحص البطارية", "فحص الرسوميات",
+  "فحص التخزين", "فحص الأمان",
+  "جارٍ الفحص…", "آخر فحص", "لا يوجد فحص بعد",
+  "حفظ PDF…", "السجل", "لا توجد فحوصات محفوظة بعد.",
+  "فتح", "مقارنة", "حذف",
+  "مشكلة", "لم يُفحص",
+  "تم حفظ التقرير", "تعذّر حفظ التقرير", "حفظ تقرير صحة الحاسوب",
+  "إدارة بطاقة الرسوميات", "برنامج التبديل", "الأوضاع المتاحة", "برنامج التشغيل",
+  "حالة الطاقة", "تبديل الوضع…", "تبديل وضع الرسوميات؟",
+  "قد تنطفئ الشاشة لحظات وقد تحتاج إلى تسجيل الخروج أو إعادة التشغيل. "
+  "احفظ عملك أولاً.",
+  "تبديل",
+  "supergfxctl غير مثبّت؛ تبقى عناصر تحكم MUX في البرنامج الثابت متاحة.",
 };
 
 /* count mismatch guard: arrays must both be exactly ACC_T_COUNT long.

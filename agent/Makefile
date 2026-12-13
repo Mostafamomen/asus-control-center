@@ -21,6 +21,8 @@ PREFIX     ?= /usr
 LIBEXECDIR ?= $(PREFIX)/libexec/asuscraft-agent
 DBUSDIR    ?= $(PREFIX)/share/dbus-1/services
 AGENTDIR   ?= $(PREFIX)/share/asuscraft-agent
+# cd $(TOPDIR)/data below: resolve a relative DESTDIR first
+DATA_DEST   = $(if $(DESTDIR),$(abspath $(DESTDIR))$(AGENTDIR),$(AGENTDIR))
 
 BIN  = asuscraft-agent
 SERVICE = io.github.asuscontrolcenter.Agent
@@ -49,7 +51,7 @@ install: $(BIN)
 	chmod 0644 $(DESTDIR)$(DBUSDIR)/$(SERVICE).service
 	install -d $(DESTDIR)$(AGENTDIR)
 	cd $(TOPDIR)/data && find soft-brightness-plus -type f -exec \
-	  install -Dm0644 {} $(DESTDIR)$(AGENTDIR)/{} \;
+	  install -Dm0644 {} $(DATA_DEST)/{} \;
 
 uninstall:
 	rm -f $(DESTDIR)$(LIBEXECDIR)/$(BIN) \

@@ -21,6 +21,7 @@
  */
 #include "scans.h"
 #include "sysdiag.h"
+#include "health.h"
 #include "specs.h"
 #include "theme.h"
 #include "mcui.h"
@@ -49,7 +50,7 @@
 #include <sys/utsname.h>
 
 #ifndef ACC_VERSION
-#define ACC_VERSION "1.2.8"
+#define ACC_VERSION "1.2.9"
 #endif
 
 #define POLKIT_ACTION \
@@ -1225,6 +1226,14 @@ mk_tab (GtkWidget *bar, GtkToggleButton *group, AccStr txt,
 }
 
 /* ------------------------------------------------------------------ page */
+static void
+diag_scope_cb (GtkButton *b, gpointer data)
+{
+  (void) b;
+  acc_ui_nav_to ("health");
+  acc_health_run_scope ((guint) (guintptr) data);
+}
+
 GtkWidget *
 acc_scans_page (AccUI *u)
 {
@@ -1282,6 +1291,32 @@ acc_scans_page (AccUI *u)
   gtk_widget_set_visible (s_spin, FALSE);
   gtk_box_append (GTK_BOX (tools), s_spin);
   gtk_box_append (GTK_BOX (body), tools);
+
+  /* the diagnostics engine, reachable from here: each button opens PC
+   * Health and runs exactly that scope (read-only, no stress tests) */
+  {
+    GtkWidget *grp = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
+    gtk_box_append (GTK_BOX (grp), mc_group ("Diagnostic scans"));
+    GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
+    const struct { AccStr txt; guint scope; } ds[] = {
+      { ACC_T_HEALTH_QUICK,    ACC_DIAG_QUICK    },
+      { ACC_T_HEALTH_FULL,     ACC_DIAG_ALL      },
+      { ACC_T_HEALTH_BATTERY,  ACC_DIAG_BATTERY  },
+      { ACC_T_HEALTH_GRAPHICS, ACC_DIAG_GRAPHICS },
+      { ACC_T_HEALTH_STORAGE,  ACC_DIAG_STORAGE  },
+      { ACC_T_HEALTH_SECURITY, ACC_DIAG_SECURITY },
+    };
+    for (guint i = 0; i < G_N_ELEMENTS (ds); i++)
+      {
+        GtkWidget *b = gtk_button_new_with_label (acc_tr (ds[i].txt));
+        gtk_widget_add_css_class (b, "actionbtn");
+        g_signal_connect (b, "clicked", G_CALLBACK (diag_scope_cb),
+                          (gpointer) (guintptr) ds[i].scope);
+        gtk_box_append (GTK_BOX (row), b);
+      }
+    gtk_box_append (GTK_BOX (grp), row);
+    gtk_box_append (GTK_BOX (body), grp);
+  }
 
   s_status = mc_label (acc_tr (ACC_T_SCAN_READY), "foot", 0);
   gtk_box_append (GTK_BOX (body), s_status);
