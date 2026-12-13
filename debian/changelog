@@ -1,17 +1,24 @@
-asus-control-center (2.0.0) unstable; urgency=medium
+asus-control-center (1.2.7) unstable; urgency=medium
 
-  * ASUS Control Center 2.0: exactly two primary sections, Controls and
-    Scans.
-  * Controls groups battery, performance, GPU, display, keyboard and
-    touchpad. Scans adds structured read-only detection, ASUS integration
-    and capability results with an exportable report, and keeps the
-    detailed diagnostics.
+  * Controls and Scans: the two-section interface. The Display section no
+    longer carries an OLED dimming slider; it keeps the hardware backlight,
+    the panel information, eye-care and e-reading.
+  * Fix a deadlock in the host-agent client: probing an installed agent
+    could hang the whole application.
+  * One agent per session bus: a second instance exits instead of taking
+    the D-Bus name from the running one, and the client refuses an agent
+    whose interface version it does not understand.
+  * Battery: an unreadable charge limit no longer shows the 100 % preset
+    as active, and charge-limit discovery prefers the writable file the
+    helper actually writes.
+  * The helper names read-only interfaces and firmware refusals instead
+    of failing silently; every battery write is verified by read-back.
   * Removed the generic PC Manager, System Manager, Software Center, Quick
     Actions and the duplicate System Testing page.
-  * Pruned the host command table to the commands the remaining features
-    use. The whitelist helper and its polkit action are unchanged.
+  * The whitelist helper, its polkit action and the host agent's
+    privilege model are unchanged.
 
- -- Mostafa Momen <mostafamomen6521@gmail.com>  Wed, 09 Dec 2026 12:00:00 +0300
+ -- Mostafa Momen <mostafamomen6521@gmail.com>  Sun, 13 Dec 2026 12:00:00 +0300
 
 asus-control-center (1.2.5) unstable; urgency=medium
 

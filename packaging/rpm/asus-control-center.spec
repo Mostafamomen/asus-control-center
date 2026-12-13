@@ -1,5 +1,5 @@
 Name:           asus-control-center
-Version:        2.0.0
+Version:        1.2.7
 Release:        1%{?dist}
 Summary:        Battery, performance, GPU and display controls for ASUS laptops
 
@@ -44,7 +44,7 @@ pkexec, so no part of the app runs as root.
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.asuscontrolcenter.AsusControlCenter.desktop
-appstreamcli validate --no-net %{buildroot}%{_metainfodir}/io.github.asuscontrolcenter.AsusControlCenter.metainfo.xml
+appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/io.github.asuscontrolcenter.AsusControlCenter.metainfo.xml
 
 %files
 %license LICENSE
@@ -56,22 +56,26 @@ appstreamcli validate --no-net %{buildroot}%{_metainfodir}/io.github.asuscontrol
 %{_datadir}/applications/io.github.asuscontrolcenter.AsusControlCenter.desktop
 %{_datadir}/icons/hicolor/scalable/apps/io.github.asuscontrolcenter.AsusControlCenter.svg
 %{_datadir}/icons/hicolor/*/apps/io.github.asuscontrolcenter.AsusControlCenter.png
-%{_metainfodir}/io.github.asuscontrolcenter.AsusControlCenter.metainfo.xml
+%{_datadir}/metainfo/io.github.asuscontrolcenter.AsusControlCenter.metainfo.xml
 %{_mandir}/man1/asus-control-center.1*
 %{_datadir}/asus-control-center/
 
 %changelog
-* Wed Dec 09 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 2.0.0-1
-- ASUS Control Center 2.0: the main window now has exactly two primary
-  sections, Controls and Scans.
-- Controls groups battery, performance, GPU, display, keyboard and
-  touchpad; Scans adds structured read-only detection, ASUS integration
-  and capability results with an exportable report, and keeps the
-  detailed diagnostics.
+* Sun Dec 13 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.7-1
+- The two-section interface: Controls and Scans. The Display section no
+  longer carries an OLED dimming slider; it keeps the hardware backlight,
+  panel information, eye-care and e-reading.
+- Fix a deadlock in the host-agent client that could hang the app as soon
+  as an installed agent was probed.
+- One agent per session bus, and the client refuses an agent whose
+  interface version it does not understand.
+- Battery: an unreadable charge limit no longer shows the 100 % preset as
+  active, and charge-limit discovery prefers the writable file.
+- The helper names read-only interfaces and firmware refusals; every
+  battery write is verified by read-back.
 - Removed the generic PC Manager, System Manager, Software Center, Quick
   Actions and the duplicate System Testing page.
-- Pruned the host command table to the commands the remaining features
-  use. The whitelist helper and its polkit action are unchanged.
+- The whitelist helper and its polkit action are unchanged.
 * Thu Nov 12 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.5-1
 - ASUSCraft 1.2.5: the Flatpak distribution and the separately packaged
   host agent (asuscraft-agent).
@@ -90,14 +94,14 @@ appstreamcli validate --no-net %{buildroot}%{_metainfodir}/io.github.asuscontrol
 - Fix a double free in the System Diagnosis SMART check (it aborted the
   application on start) and one in the night light's error path.
 
-* Mon Nov 03 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.0.0-1
+* Tue Nov 03 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.0.0-1
 - System Manager: Smart Recommendations, CPU/RAM monitoring, health history
 - System Manager: Quick Actions, improved proc_timer lifecycle
 - Software Center: installed apps, update, driver and diagnostics overview
 - Fix memory leak in health-history directory creation
 - Fix stale s_last_exit on helper spawn failure
 
-* Sun Nov 02 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 0.9.0-1
+* Mon Nov 02 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 0.9.0-1
 - System Manager and Software Center pages
 - System Diagnosis: Hardware and Software check groups expanded
 

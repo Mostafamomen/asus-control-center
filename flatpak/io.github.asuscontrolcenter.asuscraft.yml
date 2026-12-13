@@ -32,14 +32,14 @@ finish-args:
   - --system-talk-name=xyz.ljones.Asusd
   # the host agent: the privileged writes and the host commands
   - --talk-name=io.github.asuscontrolcenter.Agent
-  # the Soft Brightness Plus extension: the dimming value (dconf)
-  - --talk-name=org.gnome.shell.extensions.soft-brightness-plus
-  # the settings (dconf) - the touchpad and the eye-care settings
+  # the settings (dconf) - the touchpad and the eye-care settings.
+  # The Soft Brightness Plus D-Bus name is not requested: the OLED dimming
+  # slider was removed and the host agent performs session writes.
   - --talk-name=ca.desrt.dconf
   # dconf keeps a shared-memory snapshot in the runtime directory. Without
   # this one directory the client falls back to an empty private database,
-  # and the settings would never reach the host: the touchpad switch, the
-  # eye-care mode and the OLED dimming value would all be no-ops.
+  # and the settings would never reach the host: the touchpad switch and
+  # the eye-care mode would both be no-ops.
   # It is the narrowest filesystem permission there is: one directory,
   # inside the runtime dir, owned by the user.
   - --filesystem=xdg-run/dconf

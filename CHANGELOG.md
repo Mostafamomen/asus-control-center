@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.2.7 (2026-12-13)
+
+- Controls and Scans: two primary sections, with the Controls sidebar
+  grouping Battery, Performance, Graphics, Display, Keyboard and Touchpad.
+- Display: the OLED software-dimming slider is removed, together with its
+  callbacks. The section keeps the panel model, resolution, refresh rate,
+  outputs, the hardware backlight, eye-care (night light) and e-reading.
+- Battery: a charge limit that cannot be read no longer shows the 100 %
+  preset as active. Charge-limit discovery prefers the writable file the
+  helper actually writes, and a read-only interface is explained instead
+  of being offered as a control.
+- Battery: every write is verified by read-back; the helper now names a
+  read-only firmware attribute or a firmware refusal instead of failing
+  silently, and the UI reports the exact failure.
+- Host agent: fixed a self-deadlock in the client probe (the same mutex was
+  taken twice), which could hang the whole app as soon as an installed
+  agent was detected.
+- Host agent: exactly one instance per session bus. A second agent exits
+  instead of taking the D-Bus name from the running one, the client checks
+  the agent's interface version before calling it, and a failed probe is
+  retried instead of being cached forever.
+- Host agent: the idle timer is only touched from the main thread, and
+  SIGTERM/SIGINT shut the service down cleanly.
+- Versioning: the unreleased 2.0.0 identifiers are aligned with the 1.2.7
+  release the branch is published as.
+- Fedora packaging: both RPM specs, the desktop entry, the icons, the
+  polkit policy and the host agent are installed and removed by the
+  packages; no development binary has to be copied by hand.
+
 ## 10.2
 
 - Cross-DE support: GNOME 51 and KDE Plasma 6.8.

@@ -16,14 +16,14 @@ for the truth on your machine.
 
 | Tier | What works in the app |
 |---|---|
-| **Full** | Everything: charge limit + charging policy, performance profiles, GPU MUX switch, NVIDIA telemetry, keyboard backlight, fan/temperature sensors, software dimming, night light |
-| **Standard** | Charge limit + policy, performance profiles, keyboard backlight, sensors, software dimming, night light — but **no GPU MUX** (iGPU-only machines, or dGPU without a MUX switch) |
-| **Basic** | Battery charge limit (where the EC exposes it), temperatures, fans, software dimming. Older firmware, no profiles, often no keyboard LED |
+| **Full** | Everything: charge limit + charging policy, performance profiles, GPU MUX switch, NVIDIA telemetry, keyboard backlight, fan/temperature sensors, display information, night light |
+| **Standard** | Charge limit + policy, performance profiles, keyboard backlight, sensors, display information, night light — but **no GPU MUX** (iGPU-only machines, or dGPU without a MUX switch) |
+| **Basic** | Battery charge limit (where the EC exposes it), temperatures, fans, display information. Older firmware, no profiles, often no keyboard LED |
 | **None** | No `asus-nb-wmi` / ACPI platform profile, or no battery: ARM, Chromebooks, detachables, handhelds, desktops |
 
 Everything in the app is **read-only until you move a control**. Writes go
 through **asusd** (the service shipped with `asusctl`, when it is running) or,
-if it is not installed, through `/usr/local/bin/acc-helper` over polkit.
+if it is not installed, through `/usr/libexec/asus-control-center/acc-helper` over polkit.
 Nothing in this list changes that.
 
 ---
@@ -99,7 +99,7 @@ Nothing in this list changes that.
 ## Basic support — older units (2018–2021)
 
 Representative families. Expect battery charge limit (only where the EC exposes
-`charge_control_end_threshold`), temperatures, fan RPM and software dimming. No
+`charge_control_end_threshold`), temperatures, fan RPM and display information. No
 MUX, often no keyboard backlight, usually no platform profiles.
 
 | Family | Examples |

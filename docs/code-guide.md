@@ -90,7 +90,6 @@ sections by `resolve_page()` in `window.cpp` and `acc_controls_select()`.
 | Control | Status |
 |---|---|
 | Gauges, labels, temperature trend (read-only telemetry) | Live |
-| OLED flicker-free dim slider | Live (Soft Brightness Plus GSettings key) |
 | Login page / remembered username | Local only (PBKDF2-HMAC-SHA256, no plaintext) |
 | Laptop specifications sheet | Live, read-only snapshot |
 | Charge limit 60/80/100 + charging policy | Live via polkit helper, verified by the helper |

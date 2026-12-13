@@ -38,6 +38,7 @@ the host report that clearly instead of failing quietly.
 | Privileged path | `pkexec` → `acc-helper` → the whitelisted sysfs write |
 | Commands | a fixed table (`src/control/commands.cpp`); never an argv from the caller |
 | Lifetime | exits 5 minutes after the last call; the bus restarts it on demand |
+| Instances | exactly one per session bus: a second agent refuses the name and exits |
 
 The agent is a **client of the app**, never the other way round: the app
 (`src/`) still owns no bus name at all.
@@ -187,6 +188,23 @@ The three states are shown in the app: **Connected** (with the agent's
 version), **Not answering**, **Not installed**. The Settings page has a
 *Check again* button that repeats the probe.
 
+`GetInfo` is also a handshake. The app accepts an agent only when its
+interface version has the same major number and at least the minor number
+the app was built against (`acc_agent_proto_ok()` in
+`src/control/commands.cpp`). A stale development agent can own the bus
+name; the app then reports it as incompatible instead of calling methods
+whose meaning may have changed. `hardware` must also be in the advertised
+capabilities before a privileged write is routed to the agent.
+
+Only one agent runs per session bus. The service requests the name with
+`DO_NOT_QUEUE`, so a second instance (an old build started by hand, for
+example) prints that the name is already owned and exits with status 1.
+To replace a running agent:
+
+```sh
+pkill -f asuscraft-agent    # the bus restarts the installed one on demand
+```
+
 ## 5. The shared table
 
 `src/control/commands.cpp` is compiled into **both** binaries. The app uses
@@ -207,3 +225,5 @@ every id, every argument rule, and the argv that each command builds.
 | the authorization was dismissed | `SetHardware` returns exit `126` |
 | authorization was not completed | `SetHardware` returns exit `127` |
 | the polkit dialog is never answered | the call is cut off after 120 seconds |
+| another agent already owns the name | the new instance exits 1; stop the old one first |
+| the agent's interface version is not understood | the app refuses to call it and says to restart the agent |

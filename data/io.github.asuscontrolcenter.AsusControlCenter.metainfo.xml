@@ -21,7 +21,7 @@
       <li>GPU MUX switching (Hybrid and Ultimate modes)</li>
       <li>Keyboard backlight and touchpad controls</li>
       <li>Fan, temperature and GPU monitoring</li>
-      <li>OLED-friendly display dimming and eye-care modes</li>
+      <li>Display information, hardware backlight and eye-care modes</li>
     </ul>
     <p>
       Privileged changes go through a small whitelist-only helper run with
@@ -69,14 +69,17 @@
     <keyword>oled</keyword>
   </keywords>
   <releases>
-    <release version="2.0.0" date="2026-12-09">
+    <release version="1.2.7" date="2026-12-13">
       <description>
         <p>A focused two-section control center: Controls and Scans.</p>
         <ul>
           <li>Controls: battery, performance, GPU, display, keyboard and touchpad in one place</li>
+          <li>Display: the OLED dimming slider is gone; the panel information, hardware backlight, eye-care and e-reading stay</li>
           <li>Scans: read-only hardware, ASUS integration and capability checks with an exportable report</li>
+          <li>Fixed a deadlock in the host-agent client and prevented duplicate agent instances</li>
+          <li>Battery: unreadable limits no longer show a false preset, and the writable charge-limit file is preferred</li>
           <li>Removed the generic PC Manager, System Manager, Software Center and the duplicate test pages</li>
-          <li>The host agent and the whitelist-only polkit helper are unchanged</li>
+          <li>The whitelist-only polkit helper and the host agent's privilege model are unchanged</li>
         </ul>
       </description>
     </release>

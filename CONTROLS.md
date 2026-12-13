@@ -87,10 +87,10 @@ Fan speed is monitoring only; this hardware exposes no manual fan control.
 - Connected display connectors: status, enabled, mode count and the
   preferred mode.
 - Hardware backlight through systemd-logind (user session, no polkit).
-- OLED software dimming (Soft Brightness Plus GSettings, 10-100 %), with an
-  offer to install/enable the bundled extension when it is missing.
 - Eye care / night light (GNOME colour schema or KDE Night Color) and the
   colour temperature where the desktop exposes it.
+- No OLED software-dimming slider: it was removed in 1.2.7. The Display
+  section reports hardware information and the controls above only.
 - E-Reading grayscale mode.
 
 ## Keyboard backlight

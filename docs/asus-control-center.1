@@ -1,4 +1,4 @@
-.TH ASUS-CONTROL-CENTER 1 "December 2026" "asus-control-center 2.0.0" "User Commands"
+.TH ASUS-CONTROL-CENTER 1 "December 2026" "asus-control-center 1.2.7" "User Commands"
 .SH NAME
 asus-control-center \- ASUS laptop controls, hardware detection and diagnostics
 .SH SYNOPSIS
@@ -10,8 +10,8 @@ is a GTK 4 / libadwaita app with two sections.
 .PP
 .B Controls
 holds the settings the firmware exposes: battery charge limit and charging
-mode, performance profile, GPU MUX, keyboard backlight, display backlight and
-OLED dimming, touchpad and night light. Every control shows its current state,
+mode, performance profile, GPU MUX, keyboard backlight, display backlight,
+touchpad, eye-care and e-reading. Every control shows its current state,
 and a control the laptop does not expose stays disabled with the reason.
 .PP
 .B Scans
@@ -60,7 +60,8 @@ extension.
 The local account, language, theme and UI preferences.
 .TP
 .I ~/.local/share/gnome-shell/extensions/soft-brightness-plus@joelkitching.com/
-Where the extension is copied when OLED dimming is turned on.
+Where the bundled extension lives when the host agent manages it. The
+Display section no longer offers OLED dimming.
 .SH SEE ALSO
 .BR asusctl (1),
 .BR pkexec (1)

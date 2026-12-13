@@ -1,7 +1,7 @@
 # ASUSCraft
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-VERSION  ?= 2.0.0
+VERSION  ?= 1.2.7
 CXX      ?= g++
 CXXFLAGS ?= -O2 -g -Wall -Wextra
 CXXFLAGS += -std=gnu++20
@@ -83,6 +83,9 @@ uninstall:
 	      $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(APP_ID).svg \
 	      $(DESTDIR)$(DATADIR)/metainfo/$(APP_ID).metainfo.xml \
 	      $(DESTDIR)$(MANDIR)/man1/$(BIN).1
+	for size in 16x16 24x24 32x32 48x48 64x64 128x128 256x256 512x512; do \
+	  rm -f $(DESTDIR)$(DATADIR)/icons/hicolor/$$size/apps/$(APP_ID).png; \
+	done
 	rm -rf $(DESTDIR)$(DATADIR)/asus-control-center
 	-rmdir $(DESTDIR)$(LIBEXECDIR)/asus-control-center
 
@@ -126,9 +129,9 @@ install-flatpak: $(BIN)
 	  $(DESTDIR)$(FLATPAK_PREFIX)/share/asus-control-center/
 	cd data && find soft-brightness-plus -type f -exec \
 	  install -Dm0644 {} $(DESTDIR)$(FLATPAK_PREFIX)/share/asus-control-center/{} \;
-	# the Soft Brightness Plus schema has to be inside the Flatpak: the
-	# dimming VALUE is written through GSettings, and GSettings writes
-	# reach the host's dconf as long as the schema is known locally.
+	# the Soft Brightness Plus schema stays inside the Flatpak so the
+	# bundled extension's settings can still be read; the Display section
+	# no longer writes the dimming value.
 	install -d $(DESTDIR)$(FLATPAK_PREFIX)/share/glib-2.0/schemas
 	install -m0644 data/soft-brightness-plus/schemas/*.gschema.xml \
 	  $(DESTDIR)$(FLATPAK_PREFIX)/share/glib-2.0/schemas/

@@ -15,10 +15,10 @@ path was exercised and the polkit authority's own record was checked.
 D-Bus names and nothing else: no host filesystem, no device access, no
 unrestricted bus, no root.
 
-The build's own metadata is the evidence (this is the 2.0.0 permission set;
+The build's own metadata is the evidence (this is the 1.2.7 permission set;
 earlier audits that also list `org.freedesktop.portal.Desktop` describe 1.x,
 where a Software Center button used it - that feature and its permission were
-removed in 2.0.0):
+removed in 1.2.7):
 
 ```
 [Context]
@@ -27,7 +27,6 @@ filesystems=xdg-run/dconf;
 [Session Bus Policy]
 io.github.asuscontrolcenter.Agent=talk
 ca.desrt.dconf=talk
-org.gnome.shell.extensions.soft-brightness-plus=talk
 
 [System Bus Policy]
 org.freedesktop.login1=talk
@@ -45,7 +44,7 @@ There is no `--filesystem=host`, no `--device=all`, no
 | a compromised ASUSCraft build | root | the only privileged path is `pkexec` → the whitelist-only helper → polkit, which asks the user |
 | a hostile D-Bus caller | to use the agent as a remote shell | the agent takes a **command id** from a fixed table, not an argv, and re-validates the argument |
 | a hostile argument | to smuggle a flag or a shell metacharacter | every argument is checked against a pattern or a fixed list before it reaches the argv; a value that starts with `-` is refused |
-| a hostile extension uuid | to run something else | no extension command is in the 2.0.0 command table at all; the bundled Soft Brightness Plus is managed by fixed-argv code with a fixed uuid, never a caller-supplied one |
+| a hostile extension uuid | to run something else | no extension command is in the 1.2.7 command table at all; the bundled Soft Brightness Plus is managed by fixed-argv code with a fixed uuid, never a caller-supplied one |
 | the agent itself | to become a privilege-escalation service | it holds **no** privilege: it can only run `pkexec`, and polkit decides. The helper's whitelist is the real boundary and it is unchanged |
 
 ## 3. The sandbox's permissions, one by one
@@ -55,7 +54,6 @@ There is no `--filesystem=host`, no `--device=all`, no
 | `--system-talk-name=org.freedesktop.login1` | **yes** | the panel brightness (`Session.SetBrightness`) |
 | `--system-talk-name=xyz.ljones.Asusd` | **yes** | the performance profile and the GPU MUX (asusd) |
 | `--talk-name=io.github.asuscontrolcenter.Agent` | **yes** | the host agent |
-| `--talk-name=org.gnome.shell.extensions.soft-brightness-plus` | **yes** | the OLED dimming value (a GSettings key) |
 | `--talk-name=ca.desrt.dconf` | **yes** | the settings: the touchpad, the eye-care mode |
 | `--filesystem=xdg-run/dconf` | **yes** | dconf keeps a shared-memory snapshot in the runtime directory. Without it the client falls back to an empty private database and the settings would never reach the host. It is **one directory**, inside the runtime dir, owned by the user — the narrowest filesystem permission there is. |
 | `--filesystem=host` | **no** | the hardware is read from `/sys` and `/proc`, which a sandbox already sees read-only. **Not granted.** |

@@ -90,7 +90,6 @@ Exactly this, and nothing more:
 | `--system-talk-name=org.freedesktop.login1` | the panel brightness |
 | `--system-talk-name=xyz.ljones.Asusd` | the performance profile and the GPU MUX (asusd) |
 | `--talk-name=io.github.asuscontrolcenter.Agent` | the host agent |
-| `--talk-name=org.gnome.shell.extensions.soft-brightness-plus` | the OLED dimming value |
 | `--talk-name=ca.desrt.dconf` | the settings (the touchpad, the eye-care mode) |
 
 There is **no** `--filesystem=host`, **no** `--device=all` and **no**

@@ -50,7 +50,7 @@ start-up instead of talking to an ASUS driver:
    | What varies | Discovery |
    |---|---|
    | Battery name `BAT0` / `BAT1` / `BATT` | scan `power_supply` for `type=Battery` + `capacity` |
-   | Charge-limit file | `charge_control_end_threshold`, else `charge_stop_threshold` |
+   | Charge-limit file | `charge_control_end_threshold`, else `charge_stop_threshold`; a writable file wins, a read-only one is only explained |
    | WMI node | `asus-armoury` firmware attribute first (kernel ≥ 6.17), then `asus-nb-wmi`, `asus-wmi`, then any `asus*` platform dir exposing a known file |
    | Keyboard LED | any LED containing `kbd_backlight` |
    | Internal panel | any DRM connector containing `eDP` |
@@ -62,6 +62,13 @@ start-up instead of talking to an ASUS driver:
    `charge_mode`, profile cards need `platform_profile_choices`, kbd cards need
    a kbd LED. Unsupported controls are shown disabled with an honest note, or
    not at all.
+
+   The kernel exposes no minimum/maximum for
+   `charge_control_end_threshold`, so the charge limit cannot be discovered as
+   a numeric range. The app detects the interface and its writability, reads
+   the current value, offers the vendor's documented presets (60 / 80 / 100 %)
+   and verifies every write by reading it back; a firmware refusal is reported,
+   never shown as success. The helper accepts no other value.
 4. **The writable interface wins.** Since kernel 6.17 ASUS moved these settings
    to the `asus-armoury` firmware-attribute class. The old platform files may
    still exist but are read-only (`charge_mode` is `-r--r--r--` on Fedora 44,
@@ -96,7 +103,7 @@ start-up instead of talking to an ASUS driver:
 |---|---|---|
 | Full | WMI node + MUX + battery cap + kbd LED + hwmon | every page active |
 | Standard | WMI node + battery cap + kbd LED, no `gpu_mux_mode` | MUX radios disabled, rest live |
-| Basic | battery cap (maybe only `charge_stop_threshold`), hwmon | charge limit, temps, dimming |
+| Basic | battery cap (maybe only `charge_stop_threshold`), hwmon | charge limit, temps, display information |
 | None | no `asus*`, no battery | read-only system info; control cards honest/empty |
 
 ## Verifying portability on a machine

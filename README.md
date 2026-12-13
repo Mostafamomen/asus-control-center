@@ -38,7 +38,7 @@ detailed diagnostic checks from earlier releases live in the second Scans tab.
 - **Battery care:** charge limit (60 / 80 / 100 %) and charging mode where the embedded controller exposes them.
 - **Performance:** Quiet, Balanced and Performance profiles, with live fan speed and temperatures.
 - **GPU:** MUX switching (Hybrid / Ultimate) and NVIDIA telemetry; iGPU-only mode only where the firmware really exposes a dGPU switch.
-- **Display:** hardware backlight, flicker-free OLED dimming below the panel's lowest level, eye-care and e-reading (greyscale) modes.
+- **Display:** panel resolution, refresh rate and outputs, the hardware backlight, eye-care (night light) and e-reading (greyscale) modes.
 - **Keyboard and touchpad:** keyboard backlight level and touchpad on/off through the desktop's own setting.
 - **Scans:** hardware identification, ASUS compatibility, Linux service and driver integration, interface read verification and independent read/write capability states.
 - **Safe by design:** the app never runs as root. Hardware changes go through a small whitelist-only helper started with `pkexec`, so you are asked for your password and nothing else can be passed through. See [docs/security.md](docs/security.md).
@@ -208,13 +208,13 @@ Reports from more laptops are the most useful contribution. Please open a [compa
 ### Making a release
 
 1. Bump the version in `Makefile`, `packaging/rpm/asus-control-center.spec` and `packaging/rpm/asuscraft-agent.spec` (with a `%changelog` entry in each), `debian/changelog` and the `<releases>` list in `data/io.github.asuscontrolcenter.AsusControlCenter.metainfo.xml`. `flatpak/verify-versions.sh` checks that they all agree.
-2. Commit, then tag and push: `git tag v2.0.0 && git push origin refactor/2.0 v2.0.0`.
+2. Commit, then tag and push: `git tag v1.2.7 && git push origin refactor/2.0 v1.2.7`.
 3. GitHub Actions builds the Fedora, EL 10 and Ubuntu packages and attaches them, with checksums, to the release for that tag.
 
 ## Credits and license
 
 ASUSCraft is free software under the [GNU GPL v3 or later](LICENSE).
 
-OLED dimming uses a bundled, unmodified copy of [Soft Brightness Plus](https://github.com/jkitching/soft-brightness-plus) by Philippe Troin and Joel Kitching (GPL-3.0-or-later), see [data/soft-brightness-plus](data/soft-brightness-plus/README.md). Hardware control builds on the work of the [asus-linux](https://asus-linux.org) project and the Linux `asus-wmi` / `asus-armoury` drivers.
+The host agent can still manage a bundled, unmodified copy of [Soft Brightness Plus](https://github.com/jkitching/soft-brightness-plus) by Philippe Troin and Joel Kitching (GPL-3.0-or-later) for the session integration; see [data/soft-brightness-plus](data/soft-brightness-plus/README.md). The Display section no longer offers OLED dimming. Hardware control builds on the work of the [asus-linux](https://asus-linux.org) project and the Linux `asus-wmi` / `asus-armoury` drivers.
 
 ASUS, ROG, TUF, Zenbook, Vivobook, ProArt and MyASUS are trademarks of ASUSTeK Computer Inc. This project is not affiliated with ASUSTeK.
