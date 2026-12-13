@@ -40,31 +40,11 @@ copy_str (gchar *dst, gsize n, const gchar *src)
   g_strlcpy (dst, src, n);
 }
 
-/* A Mains adapter is its own power_supply node (AC, AC0, ADP1...). */
 gboolean
 battery_ac_online (void)
 {
-  GDir *d = g_dir_open ("/sys/class/power_supply", 0, NULL);
-  if (!d)
-    return FALSE;
-  gboolean online = FALSE;
-  const gchar *n;
-  while (!online && (n = g_dir_read_name (d)))
-    {
-      gchar *tp = g_build_filename ("/sys/class/power_supply", n, "type", NULL);
-      gchar *type = acc_read_trim (tp);
-      g_free (tp);
-      if (g_strcmp0 (type, "Mains") == 0 || g_strcmp0 (type, "USB") == 0)
-        {
-          gchar *op = g_build_filename ("/sys/class/power_supply", n,
-                                        "online", NULL);
-          online = acc_read_int (op, 0) == 1;
-          g_free (op);
-        }
-      g_free (type);
-    }
-  g_dir_close (d);
-  return online;
+  /* one definition, shared with the MUX "never queue on battery" gate */
+  return acc_dev_on_ac ();
 }
 
 static void
@@ -74,7 +54,6 @@ battery_read_uncached (BatInfo *o)
   o->ok = FALSE;
   o->cycle_count = o->capacity = -1;
   o->wh_now = o->wh_full = o->wh_design = -1.0;
-  o->power_watts_x10 = -1;
   o->voltage_v = o->current_a = o->power_w = -1.0;
 
   gchar *d = g_strdup (acc_dev_battery_dir ());
@@ -114,8 +93,6 @@ battery_read_uncached (BatInfo *o)
 
   o->cycle_count = (gint) f (d, "cycle_count");
   gdouble pw = f (d, "power_now");
-  if (pw > 0)
-    o->power_watts_x10 = (gint) (pw / 1e8);
 
   /* live electrical values, in the kernel's micro units */
   gdouble uv = f (d, "voltage_now");
@@ -162,6 +139,18 @@ battery_read_uncached (BatInfo *o)
   g_free (st);
   g_free (sp);
   g_free (d);
+}
+
+gint
+battery_limit_preset (gint threshold)
+{
+  if (threshold == 0 || threshold == 100)
+    return 100;
+  if (threshold == 80)
+    return 80;
+  if (threshold == 60)
+    return 60;
+  return -1;
 }
 
 /* Several pages ask for the battery in one refresh; a 500 ms cache keeps

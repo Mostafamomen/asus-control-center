@@ -105,6 +105,17 @@ expect_contains "the read-only charge limit reason is named" \
                 "no writable charge-limit file" "$root/err"
 expect_value "the read-only charge limit is untouched" 100 "$THR"
 
+# 4b. a read-only end_threshold must not hide a writable stop_threshold
+reset
+chmod 0444 "$THR"
+STOP="$BAT/charge_stop_threshold"
+printf '100\n' > "$STOP"
+chmod 0644 "$STOP"
+run_helper set-charge 60
+expect_code "a writable stop_threshold is used" 0 "$code"
+expect_value "the stop_threshold received the value" 60 "$STOP"
+expect_value "the read-only end_threshold is untouched" 100 "$THR"
+
 # 5. both charge_mode files read-only: the helper says so instead of writing
 reset
 mkdir -p "$(dirname "$ARM")"

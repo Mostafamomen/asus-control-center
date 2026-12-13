@@ -1659,17 +1659,24 @@ refresh_battery (void)
       int thr = thrf ? acc_read_int (thrf, -1) : -1;
       gboolean lim_w = thrf && acc_dev_file_root_writable (thrf);
       g_free (thrf);
-      if (thr == 100 || thr <= 0)
-        gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_full), TRUE);
-      else if (thr == 80)
-        gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_bal), TRUE);
-      else if (thr == 60)
-        gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_life),  TRUE);
-      else  /* unknown / unreadable: never fake an active feature */
+      /* one mapping for the radios and the "Active limit" row; an
+       * unreadable value (-1) matches no preset and fakes nothing */
+      switch (battery_limit_preset (thr))
         {
-          gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_full),  FALSE);
-          gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_bal),   FALSE);
-          gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_life),  FALSE);
+        case 100:
+          gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_full), TRUE);
+          break;
+        case 80:
+          gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_bal), TRUE);
+          break;
+        case 60:
+          gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_life), TRUE);
+          break;
+        default:
+          gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_full), FALSE);
+          gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_bal),  FALSE);
+          gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_life), FALSE);
+          break;
         }
       if (f_lim_life)
         {

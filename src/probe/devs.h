@@ -31,6 +31,12 @@ gchar       *acc_dev_battery_file (const gchar *leaf);
 /* charge-limit file (end_threshold or stop_threshold) or NULL (free it) */
 gchar       *acc_dev_charge_limit_file (void);
 
+/* Pick among charge-limit candidates: the first writable one, else the
+ * first existing (read-only) one, else -1. Pure, so the preference the
+ * helper applies can be checked without sysfs. */
+gint         acc_dev_pick_charge_limit (const gboolean *exists,
+                                        const gboolean *writable, guint n);
+
 /* TRUE when the file's owner-write bit is set. This is the honest
  * "root can write it" test for sysfs: access(W_OK) as the desktop user is
  * always false, while root's CAP_DAC_OVERRIDE can open a 0444 attribute

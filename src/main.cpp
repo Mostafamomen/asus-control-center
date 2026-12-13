@@ -732,6 +732,53 @@ unit_checks (void)
             "a NULL action or value is refused");
   }
 
+  g_print ("the battery charge-limit presets\n");
+  expect (battery_limit_preset (60) == 60, "60 % maps to the lifespan preset");
+  expect (battery_limit_preset (80) == 80, "80 % maps to the balanced preset");
+  expect (battery_limit_preset (100) == 100, "100 % maps to full");
+  expect (battery_limit_preset (0) == 100, "0 (no limit) means a full charge");
+  expect (battery_limit_preset (-1) == -1,
+          "an unreadable limit matches no preset");
+  expect (battery_limit_preset (55) == -1,
+          "an unknown limit matches no preset");
+
+  g_print ("the charge-limit interface choice\n");
+  {
+    const gboolean ex[] = { TRUE, TRUE };
+    const gboolean wr[] = { FALSE, TRUE };
+    expect (acc_dev_pick_charge_limit (ex, wr, 2) == 1,
+            "the writable file wins over an earlier read-only one");
+    const gboolean wr2[] = { TRUE, FALSE };
+    expect (acc_dev_pick_charge_limit (ex, wr2, 2) == 0,
+            "a writable first file is kept");
+    const gboolean none[] = { FALSE, FALSE };
+    expect (acc_dev_pick_charge_limit (none, none, 2) == -1,
+            "no file is reported as no interface");
+    const gboolean ro[] = { FALSE, TRUE };
+    const gboolean nowr[] = { FALSE, FALSE };
+    expect (acc_dev_pick_charge_limit (ro, nowr, 2) == 1,
+            "a lone read-only file is still returned for the explanation");
+    expect (acc_dev_pick_charge_limit (NULL, NULL, 2) == -1,
+            "a NULL candidate list is safe");
+  }
+
+  g_print ("the host agent protocol handshake\n");
+  expect (acc_agent_proto_ok ("1.0"), "the current agent version is accepted");
+  expect (acc_agent_proto_ok (" 1.2 "), "a newer minor version is accepted");
+  expect (!acc_agent_proto_ok ("2.0"), "another major version is refused");
+  expect (!acc_agent_proto_ok ("0.9"), "an older major version is refused");
+  expect (!acc_agent_proto_ok ("1"), "a version without a minor is refused");
+  expect (!acc_agent_proto_ok ("1.0junk"), "trailing junk is refused");
+  expect (!acc_agent_proto_ok (NULL) && !acc_agent_proto_ok (""),
+          "a missing version is refused");
+  expect (acc_agent_caps_have ("hardware,commands", "commands"),
+          "a capability in the middle of the list is found");
+  expect (!acc_agent_caps_have ("hardware,commands", "nightlight"),
+          "a capability that is not advertised is refused");
+  expect (!acc_agent_caps_have (NULL, "hardware")
+          && !acc_agent_caps_have ("hardware", NULL),
+          "a NULL list or name is refused");
+
   g_print ("the argument rules, kind by kind\n");
   expect (!acc_command_arg_ok (ACC_CMD_SERVICE_ACTIVE, NULL),
           "a command with a slot refuses a NULL argument");

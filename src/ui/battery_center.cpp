@@ -213,17 +213,20 @@ acc_battery_center_refresh (void)
     {
       set (b_warn, "Battery health is %.0f%% (normal range).", health);
       gtk_label_set_text (GTK_LABEL (b_action),
-                          b.threshold == 0
-                          ? "No charge limit is set. Keeping the battery near "
-                            "100% for long periods ages it faster."
-                          : "A charge limit is set, which slows wear.");
+                          b.threshold < 0
+                          ? "The charge limit could not be read on this machine."
+                          : b.threshold == 0
+                            ? "No charge limit is set. Keeping the battery near "
+                              "100% for long periods ages it faster."
+                            : "A charge limit is set, which slows wear.");
     }
   if (b.cycle_count > 500)
     gtk_label_set_text (GTK_LABEL (b_action),
                         "The cycle count is above 500; capacity loss is normal at this point.");
 
-  /* one sample an hour at most; the file read is throttled further */
-  if (now - s_last_record > 600)
+  /* one sample an hour at most (the UI says so); the file read is
+   * throttled further below */
+  if (now - s_last_record > 3600)
     {
       acc_hist_record (&b);
       s_last_record = now;

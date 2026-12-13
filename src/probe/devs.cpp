@@ -23,6 +23,10 @@ acc_dev_armoury_file (const gchar *attr)
   return NULL;
 }
 
+/* Any external power source that reports online=1. Most laptops expose a
+ * "Mains" adapter; USB-C-only charging appears as a "USB" source instead,
+ * so both count as AC. This is the one implementation: the battery report
+ * uses it too, so "on AC" means the same thing everywhere. */
 gboolean
 acc_dev_on_ac (void)
 {
@@ -31,19 +35,19 @@ acc_dev_on_ac (void)
     return FALSE;
   gboolean on_ac = FALSE;
   const gchar *name;
-  while ((name = g_dir_read_name (d)))
+  while (!on_ac && (name = g_dir_read_name (d)))
     {
       gchar *tf = g_build_filename ("/sys/class/power_supply", name, "type", NULL);
       gchar *type = acc_read_trim (tf);
       g_free (tf);
-      gboolean is_mains = g_strcmp0 (type, "Mains") == 0;
+      gboolean external = g_strcmp0 (type, "Mains") == 0
+                          || g_strcmp0 (type, "USB") == 0;
       g_free (type);
-      if (!is_mains)
+      if (!external)
         continue;
       gchar *of = g_build_filename ("/sys/class/power_supply", name, "online", NULL);
       on_ac = acc_read_int (of, 0) == 1;
       g_free (of);
-      break;
     }
   g_dir_close (d);
   return on_ac;
@@ -155,22 +159,54 @@ acc_dev_file_root_writable (const gchar *path)
   return (st.st_mode & S_IWUSR) != 0;
 }
 
+gint
+acc_dev_pick_charge_limit (const gboolean *exists, const gboolean *writable,
+                           guint n)
+{
+  gint readonly = -1;
+  for (guint i = 0; exists && i < n; i++)
+    {
+      if (!exists[i])
+        continue;
+      if (writable && writable[i])
+        return (gint) i;
+      if (readonly < 0)
+        readonly = (gint) i;
+    }
+  return readonly;
+}
+
 gchar *
 acc_dev_charge_limit_file (void)
 {
-  /* kernels/drivers disagree on the name: try both before giving up */
+  /* kernels/drivers disagree on the name: try both before giving up.
+   * A writable file wins (the helper writes the same one); a read-only
+   * file is returned only when nothing writable exists, so the UI can
+   * still explain that the interface is there but read-only. */
   static const gchar *names[] = {
     "charge_control_end_threshold",
     "charge_stop_threshold",
   };
+  gchar *paths[G_N_ELEMENTS (names)] = { NULL };
+  gboolean exists[G_N_ELEMENTS (names)] = { FALSE };
+  gboolean writable[G_N_ELEMENTS (names)] = { FALSE };
+
   for (gsize i = 0; i < G_N_ELEMENTS (names); i++)
     {
-      gchar *p = acc_dev_battery_file (names[i]);
-      if (p && acc_path_exists (p))
-        return p;
-      g_free (p);
+      paths[i] = acc_dev_battery_file (names[i]);
+      exists[i] = paths[i] && acc_path_exists (paths[i]);
+      writable[i] = exists[i] && acc_dev_file_root_writable (paths[i]);
     }
-  return NULL;
+
+  gint pick = acc_dev_pick_charge_limit (exists, writable,
+                                        G_N_ELEMENTS (names));
+  for (gsize i = 0; i < G_N_ELEMENTS (names); i++)
+    if ((gint) i != pick)
+      {
+        g_free (paths[i]);
+        paths[i] = NULL;
+      }
+  return pick >= 0 ? paths[pick] : NULL;
 }
 
 /* anywhere in /sys/devices/platform that looks like the ASUS WMI node */

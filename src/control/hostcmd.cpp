@@ -180,28 +180,40 @@ acc_host_set_hardware (const gchar *action, const gchar *value,
     {
       gint code = -1;
       gchar *aerr = NULL;
-      if (acc_agent_set_hardware (action, value, &code, &aerr))
+      gboolean answered = acc_agent_set_hardware (action, value, &code, &aerr);
+      /* An agent whose feature catalogue does not (yet) verify this
+       * whitelisted request answers exit 2 without running anything.
+       * The shared whitelist above has already accepted the request,
+       * so a native build falls back to its own helper instead of
+       * reporting the agent's refusal as the operation's result.
+       * A sandbox has no local helper and keeps the agent's answer. */
+      gboolean local_ok = g_file_test (PKEXEC, G_FILE_TEST_IS_EXECUTABLE)
+        && g_file_test (HELPER, G_FILE_TEST_IS_EXECUTABLE);
+      if (answered && !(code == 2 && local_ok))
         {
-          /* An agent whose feature catalogue does not (yet) verify this
-           * whitelisted request answers exit 2 without running anything.
-           * The shared whitelist above has already accepted the request,
-           * so a native build falls back to its own helper instead of
-           * reporting the agent's refusal as the operation's result.
-           * A sandbox has no local helper and keeps the agent's answer. */
-          gboolean local_ok = g_file_test (PKEXEC, G_FILE_TEST_IS_EXECUTABLE)
-            && g_file_test (HELPER, G_FILE_TEST_IS_EXECUTABLE);
-          if (!(code == 2 && local_ok))
-            {
-              if (exit_code)
-                *exit_code = code;
-              if (err)
-                *err = aerr;
-              else
-                g_free (aerr);
-              if (how)
-                *how = ACC_HOST_AGENT;
-              return code == 0;
-            }
+          if (exit_code)
+            *exit_code = code;
+          if (err)
+            *err = aerr;
+          else
+            g_free (aerr);
+          if (how)
+            *how = ACC_HOST_AGENT;
+          return code == 0;
+        }
+      if (!answered && !local_ok)
+        {
+          /* There is no local path to fall back to: report why the agent
+           * call failed instead of pretending the helper is missing. */
+          if (exit_code)
+            *exit_code = code;
+          if (err)
+            *err = aerr;
+          else
+            g_free (aerr);
+          if (how)
+            *how = ACC_HOST_AGENT;
+          return FALSE;
         }
       g_free (aerr);
     }
@@ -232,7 +244,7 @@ acc_host_check_admin (gint *exit_code)
         }
     }
 
-  if (!g_file_test (PKEXEC, G_FILE_TEST_EXISTS))
+  if (!g_file_test (PKEXEC, G_FILE_TEST_IS_EXECUTABLE))
     return FALSE;
 
   const gchar *argv[] = { PKEXEC, TRUECMD, NULL };

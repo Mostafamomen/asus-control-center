@@ -46,6 +46,15 @@ const gchar *const *acc_command_helper_actions (void);
 gboolean acc_command_helper_action_ok  (const gchar *action);
 gboolean acc_command_helper_value_ok   (const gchar *action, const gchar *value);
 
+/* ---- the host agent's protocol handshake --------------------------------
+ * The agent reports its interface version and capabilities from GetInfo.
+ * A stale development agent can own the session-bus name, so the app must
+ * refuse an agent it does not understand instead of calling methods that
+ * may have changed meaning. Same major version, and at least the minor the
+ * app was built against. */
+gboolean acc_agent_proto_ok  (const gchar *version);
+gboolean acc_agent_caps_have (const gchar *caps, const gchar *name);
+
 /* ---- arguments --------------------------------------------------------- */
 gboolean acc_command_arg_ok (AccCommand id, const gchar *arg);
 

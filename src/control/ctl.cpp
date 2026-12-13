@@ -15,23 +15,6 @@
 static int s_last_exit = 0;   /* exit status of the last helper run */
 static gchar *s_last_err = NULL; /* why the last run failed (may be NULL) */
 
-/* The agent advertises what it can do in GetInfo. A connected agent that
- * does not advertise "hardware" cannot reach the helper, so it must not be
- * reported as an available write path. */
-static gboolean
-agent_has_hardware (void)
-{
-  const gchar *caps = acc_agent_capabilities ();
-  if (!caps || !*caps)
-    return FALSE;
-  gchar **parts = g_strsplit (caps, ",", -1);
-  gboolean has = FALSE;
-  for (guint i = 0; parts[i] && !has; i++)
-    has = g_strcmp0 (g_strstrip (parts[i]), "hardware") == 0;
-  g_strfreev (parts);
-  return has;
-}
-
 gboolean
 acc_ctl_available (void)
 {
@@ -40,8 +23,11 @@ acc_ctl_available (void)
       && g_file_test (HELPER, G_FILE_TEST_IS_EXECUTABLE))
     return TRUE;
   /* ... or on the host, through an agent that says it can run it (a
-   * sandbox cannot see /usr/libexec) */
-  return acc_host_agent_ready () && agent_has_hardware ();
+   * sandbox cannot see /usr/libexec). The agent advertises what it can do
+   * in GetInfo; one without "hardware" cannot reach the helper, so it must
+   * not be reported as an available write path. */
+  return acc_host_agent_ready ()
+         && acc_agent_caps_have (acc_agent_capabilities (), "hardware");
 }
 
 gboolean

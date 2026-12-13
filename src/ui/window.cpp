@@ -28,7 +28,7 @@
 
 /* set by the Makefile from VERSION */
 #ifndef ACC_VERSION
-#define ACC_VERSION "0.4.0"
+#define ACC_VERSION "1.2.7"
 #endif
 
 #define APP_ID "io.github.asuscontrolcenter.AsusControlCenter"

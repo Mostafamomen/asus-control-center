@@ -104,6 +104,38 @@ static const gchar *INTROSPECTION =
 static GMainLoop *s_loop = NULL;
 static guint      s_idle_src = 0;
 
+/* One agent per session bus. A second instance (a stale development build,
+ * for example) must exit instead of running beside the installed one. */
+static gboolean s_name_lost = FALSE;
+
+static void
+name_acquired (GDBusConnection *conn, const gchar *name, gpointer user_data)
+{
+  (void) conn; (void) name; (void) user_data;
+}
+
+static void
+name_lost (GDBusConnection *conn, const gchar *name, gpointer user_data)
+{
+  (void) conn; (void) user_data;
+  s_name_lost = TRUE;
+  g_printerr ("asuscraft-agent: %s is already owned by another agent; "
+              "exiting (stop the old one to replace it)\n", name);
+  if (s_loop)
+    g_main_loop_quit (s_loop);
+}
+
+/* SIGTERM/SIGINT from the session manager: leave the bus name behind
+ * cleanly instead of being force-killed. */
+static gboolean
+on_signal (gpointer user_data)
+{
+  (void) user_data;
+  if (s_loop)
+    g_main_loop_quit (s_loop);
+  return G_SOURCE_REMOVE;
+}
+
 static gboolean
 idle_expired (gpointer data)
 {
@@ -379,7 +411,7 @@ run_helper (const gchar *action, const gchar *value,
 static gint
 check_admin (void)
 {
-  if (!g_file_test (PKEXEC, G_FILE_TEST_EXISTS))
+  if (!g_file_test (PKEXEC, G_FILE_TEST_IS_EXECUTABLE))
     return -1;
   const gchar *argv[] = { PKEXEC, TRUECMD, NULL };
   gchar *out = NULL, *er = NULL;
@@ -421,7 +453,9 @@ static gpointer
 job_worker (gpointer data)
 {
   Job *j = (Job *) data;
-  idle_touch ();
+  /* The idle timer belongs to the main context: handle_method() and
+   * start_job() already touched it on the main thread before this worker
+   * was started. A worker must never add or remove main-loop sources. */
 
   switch (j->kind)
     {
@@ -699,6 +733,16 @@ self_check (void)
   expect (!acc_command_helper_value_ok ("set-gpu-mux", "2"),
           "2 is not an allowed MUX mode");
 
+  g_print ("the app protocol handshake\n");
+  expect (acc_agent_proto_ok (ACC_AGENT_VERSION),
+          "the agent accepts its own interface version");
+  expect (!acc_agent_proto_ok ("99.0"), "a foreign major version is refused");
+  expect (!acc_agent_proto_ok (NULL), "a NULL version is refused");
+  expect (acc_agent_caps_have ("hardware,commands", "hardware"),
+          "an advertised capability is found");
+  expect (!acc_agent_caps_have ("hardware", "nightlight"),
+          "an unadvertised capability is refused");
+
   g_print ("the command ids\n");
   for (gint i = 0; i < ACC_CMD_COUNT; i++)
     {
@@ -815,17 +859,25 @@ main (int argc, char **argv)
       return 1;
     }
 
-  g_bus_own_name_on_connection (bus, ACC_AGENT_BUS_NAME,
-                                G_BUS_NAME_OWNER_FLAGS_REPLACE, NULL, NULL,
-                                NULL, NULL);
+  /* Never take the name from a running agent: two agents serving the same
+   * bus can disagree about the host state. The bus starts this service only
+   * when nobody owns the name, so a normal activation never conflicts. */
+  guint owner = g_bus_own_name_on_connection (bus, ACC_AGENT_BUS_NAME,
+                                             G_BUS_NAME_OWNER_FLAGS_DO_NOT_QUEUE,
+                                             name_acquired, name_lost,
+                                             NULL, NULL);
 
   s_loop = g_main_loop_new (NULL, FALSE);
+  g_unix_signal_add (SIGTERM, on_signal, NULL);
+  g_unix_signal_add (SIGINT, on_signal, NULL);
   s_idle_src = g_timeout_add_seconds (IDLE_SECONDS, idle_expired, NULL);
   g_main_loop_run (s_loop);
 
-  g_source_remove (s_idle_src);
+  if (s_idle_src)
+    g_source_remove (s_idle_src);
+  g_bus_unown_name (owner);
   g_dbus_connection_unregister_object (bus, reg);
   g_dbus_node_info_unref (node);
   g_object_unref (bus);
-  return 0;
+  return s_name_lost ? 1 : 0;
 }

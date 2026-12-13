@@ -16,14 +16,19 @@
  * human, so this one is generous) */
 #define AGENT_PRIV_TIMEOUT_MS 180000
 
+/* A failed probe is retried after this long: an agent that was upgraded or
+ * restarted must not be remembered as broken for the rest of the session. */
+#define AGENT_RETRY_US (30 * G_USEC_PER_SEC)
+
 static AccAgentState s_state = ACC_AGENT_ABSENT;
 static gboolean      s_probed = FALSE;
+static gint64        s_probe_at = 0;
 static GDBusProxy  *s_proxy = NULL;
 static gchar       *s_version = NULL;
 static gchar       *s_caps = NULL;
 static gchar       *s_desktop = NULL;
 static gchar       *s_err = NULL;
-/* Guards s_proxy/s_state/s_probed and all shared strings above. */
+/* Guards s_proxy/s_state/s_probed/s_probe_at and all shared strings above. */
 static GMutex       s_lock;
 
 gboolean
@@ -97,6 +102,7 @@ acc_agent_last_error (void)
   return s_err ? s_err : "";
 }
 
+/* Every setter below is called with s_lock held. */
 static void
 set_error (const gchar *msg)
 {
@@ -104,13 +110,30 @@ set_error (const gchar *msg)
   s_err = g_strdup (msg ? msg : "");
 }
 
-/* Build the proxy. The default flags let the bus start the agent if it is
- * installed but not running yet (that is what D-Bus activation is for). */
+static void
+drop_proxy (void)
+{
+  if (s_proxy)
+    {
+      g_object_unref (s_proxy);
+      s_proxy = NULL;
+    }
+}
+
+/* Build (or rebuild) the proxy. The default flags let the bus start the
+ * agent if it is installed but not running yet (that is what D-Bus
+ * activation is for). A cached proxy whose name owner has gone away (the
+ * agent exits after its idle timeout) is dropped and re-activated. */
 static GDBusProxy *
 build_proxy (void)
 {
   if (s_proxy)
-    return s_proxy;
+    {
+      g_autofree gchar *owner = g_dbus_proxy_get_name_owner (s_proxy);
+      if (owner)
+        return s_proxy;
+      drop_proxy ();
+    }
 
   GError *e = NULL;
   s_proxy = g_dbus_proxy_new_for_bus_sync (G_BUS_TYPE_SESSION,
@@ -129,19 +152,14 @@ build_proxy (void)
   return s_proxy;
 }
 
-static void
-drop_proxy (void)
-{
-  if (s_proxy)
-    {
-      g_object_unref (s_proxy);
-      s_proxy = NULL;
-    }
-}
-
 /* Hand out a private reference. The caller performs the D-Bus call with
  * it and releases it via g_autoptr, so acc_agent_reset() may drop the
- * global reference at any time without invalidating an active call. */
+ * global reference at any time without invalidating an active call.
+ *
+ * NOTE: build_proxy() and drop_proxy() require s_lock; this is the only
+ * place that takes it for a call. agent_probe() runs with the lock already
+ * held and must call build_proxy() directly - never this function (a
+ * GMutex is not recursive). */
 static GDBusProxy *
 take_proxy (void)
 {
@@ -153,10 +171,13 @@ take_proxy (void)
   return p;
 }
 
+/* Runs with s_lock held. It must never call a function that takes the
+ * lock again (take_proxy, acc_agent_state, ...). */
 static AccAgentState
 agent_probe (void)
 {
   s_probed = TRUE;
+  s_probe_at = g_get_monotonic_time ();
   s_state = ACC_AGENT_ABSENT;
 
   GError *e = NULL;
@@ -222,13 +243,14 @@ agent_probe (void)
     }
 
   /* 3. it is there: ask it who it is */
-  g_autoptr(GDBusProxy) proxy = take_proxy ();
+  GDBusProxy *proxy = build_proxy ();
   if (!proxy)
     {
       s_state = ACC_AGENT_ABSENT;
       return s_state;
     }
-  if (!g_dbus_proxy_get_name_owner (proxy))
+  g_autofree gchar *owner = g_dbus_proxy_get_name_owner (proxy);
+  if (!owner)
     {
       drop_proxy ();
       s_state = ACC_AGENT_ABSENT;
@@ -243,6 +265,11 @@ agent_probe (void)
     {
       set_error (e ? e->message : "the host agent did not answer");
       g_clear_error (&e);
+      /* never show the identity of a previous agent as if it were this
+       * one's: the name owner may have changed */
+      g_clear_pointer (&s_version, g_free);
+      g_clear_pointer (&s_caps, g_free);
+      g_clear_pointer (&s_desktop, g_free);
       s_state = ACC_AGENT_READY;
       return s_state;
     }
@@ -257,6 +284,16 @@ agent_probe (void)
   s_desktop = g_strdup (d ? d : "");
   g_variant_unref (info);
 
+  /* A stale development agent can own the bus name. Never call an agent
+   * whose interface version this build does not understand: the methods
+   * may exist but mean something else. */
+  if (!acc_agent_proto_ok (s_version))
+    {
+      set_error ("the running host agent is incompatible; restart it");
+      s_state = ACC_AGENT_READY;
+      return s_state;
+    }
+
   set_error ("");
   s_state = ACC_AGENT_CONNECTED;
   return s_state;
@@ -266,7 +303,9 @@ AccAgentState
 acc_agent_state (void)
 {
   g_mutex_lock (&s_lock);
-  if (!s_probed)
+  gint64 now = g_get_monotonic_time ();
+  if (!s_probed
+      || (s_state != ACC_AGENT_CONNECTED && now - s_probe_at > AGENT_RETRY_US))
     agent_probe ();
   AccAgentState st = s_state;
   g_mutex_unlock (&s_lock);

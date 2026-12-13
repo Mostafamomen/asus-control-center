@@ -49,7 +49,7 @@
 #include <sys/utsname.h>
 
 #ifndef ACC_VERSION
-#define ACC_VERSION "2.0.0"
+#define ACC_VERSION "1.2.7"
 #endif
 
 #define POLKIT_ACTION \

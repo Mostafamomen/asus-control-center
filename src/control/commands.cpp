@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "commands.h"
+#include "agentproto.h"
 
 #include <string.h>
 #include <sys/wait.h>
@@ -132,6 +133,58 @@ acc_command_helper_value_ok (const gchar *action, const gchar *value)
         || g_strcmp0 (value, "2") == 0
         || g_strcmp0 (value, "3") == 0;
 
+  return FALSE;
+}
+
+/* --------------------------------------------------- agent protocol */
+
+/* "MAJOR.MINOR", strictly: no sign, no trailing junk (whitespace is
+ * allowed around the number). */
+static gboolean
+parse_iface_version (const gchar *s, gint *major, gint *minor)
+{
+  if (!s)
+    return FALSE;
+  while (g_ascii_isspace (*s))
+    s++;
+  gchar *end = NULL;
+  gint64 a = g_ascii_strtoll (s, &end, 10);
+  if (end == s || a < 0 || *end != '.')
+    return FALSE;
+  s = end + 1;
+  gint64 b = g_ascii_strtoll (s, &end, 10);
+  if (end == s || b < 0)
+    return FALSE;
+  while (g_ascii_isspace (*end))
+    end++;
+  if (*end)
+    return FALSE;
+  *major = (gint) a;
+  *minor = (gint) b;
+  return TRUE;
+}
+
+gboolean
+acc_agent_proto_ok (const gchar *version)
+{
+  gint want_major = 0, want_minor = 0;
+  gint got_major = 0, got_minor = 0;
+  if (!parse_iface_version (ACC_AGENT_VERSION, &want_major, &want_minor))
+    return FALSE;
+  if (!parse_iface_version (version, &got_major, &got_minor))
+    return FALSE;
+  return got_major == want_major && got_minor >= want_minor;
+}
+
+gboolean
+acc_agent_caps_have (const gchar *caps, const gchar *name)
+{
+  if (!caps || !*caps || !name || !*name)
+    return FALSE;
+  g_auto (GStrv) parts = g_strsplit (caps, ",", -1);
+  for (guint i = 0; parts[i]; i++)
+    if (g_strcmp0 (g_strstrip (parts[i]), name) == 0)
+      return TRUE;
   return FALSE;
 }
 

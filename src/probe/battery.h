@@ -15,7 +15,6 @@ typedef struct
   gdouble wh_full;      /* energy_full / 1e6 */
   gdouble wh_design;    /* design / 1e6      */
   gint cycle_count;     /* -1 unknown        */
-  gint power_watts_x10; /* power_now uW /1e8 (1 decimal) */
   gboolean has_threshold;      /* charge_control_end_threshold exists */
   gint threshold;              /* limit %; 0 = no limit, -1 = unknown */
   gchar status[32];
@@ -35,8 +34,14 @@ void battery_read (BatInfo *out);
 /* Drop the short-lived cache (a new UI tick, or after a write). */
 void battery_invalidate (void);
 
-/* TRUE when any Mains adapter reports online=1. */
+/* TRUE when any external power source (Mains or USB-C) reports online=1. */
 gboolean battery_ac_online (void);
+
+/* Map a raw charge-limit value to the preset the UI offers: 60, 80 or 100.
+ * The kernel uses 0 for "no limit" (= a full charge). Anything else,
+ * including -1 (unreadable), is unknown and returns -1: never claim a
+ * preset the hardware did not report. */
+gint battery_limit_preset (gint threshold);
 
 G_END_DECLS
 #endif
