@@ -1,12 +1,15 @@
 # Controls
 
-Controls is the first of the two primary sections. It holds every laptop
-setting the app can actually change, plus the read-only views that belong
-with them.
+The main window has four primary sections - Home, PC Health, Controls and
+Scans - plus Settings, which is opened from the header menu. Controls holds
+every laptop setting the app can actually change, plus the read-only views
+that belong with them.
 
 Navigation is the nested list in the left sidebar:
 
 ```
+Home
+PC Health
 Controls
   Battery care
   Performance
@@ -26,6 +29,18 @@ category is the selected sidebar row. When the sidebar is collapsed to the
 icon rail the categories are hidden; clicking Controls re-opens the sidebar.
 
 There is no second, horizontal tab bar.
+
+## PC Health
+
+A dashboard, not a control: the diagnostics engine (quick, full, battery,
+graphics, storage and security scopes) and a card per area. Each result shows
+one of four states - Healthy, Attention, Problem, Not Tested - what was
+checked, what was detected and what to do. Unsupported checks are Not Tested,
+never Healthy, and there is no health score.
+
+The page also saves the report as a PDF (you choose the path) and keeps a
+local history of scans you can open, compare and delete. History files are
+private to your user and are never uploaded.
 
 ## Battery care
 
@@ -79,6 +94,12 @@ Fan speed is monitoring only; this hardware exposes no manual fan control.
   are usable in this environment (e.g. glxinfo is not on Wayland).
 - **Installed GPU applications** - installed graphics/game/AV applications,
   separate from running processes, with a link to the full library.
+- **GPU management** - the supergfxctl backend and modes when installed,
+  switcheroo-control for per-application selection, and the NVIDIA driver
+  state shown separately from the PCI power state. Switching is only offered
+  for a daemon-supported mode, after a confirmation that warns about the
+  screen going off and a logout/reboot. Nothing switches automatically; the
+  battery/AC advice only recommends.
 
 ## Display
 

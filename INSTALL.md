@@ -7,8 +7,8 @@ The app and the optional host agent are separate packages, in every format.
 Build the packages with `packaging/build-rpm.sh`, then install:
 
 ```sh
-sudo dnf install ./dist/asus-control-center-1.2.8-*.rpm
-sudo dnf install ./dist/asuscraft-agent-1.2.8-*.rpm    # optional
+sudo dnf install ./dist/asus-control-center-1.2.9-*.rpm
+sudo dnf install ./dist/asuscraft-agent-1.2.9-*.rpm    # optional
 ```
 
 ## Debian / Ubuntu / Mint (DEB)
@@ -17,8 +17,8 @@ Build the packages with `packaging/build-deb.sh` on a Debian-based system,
 then install:
 
 ```sh
-sudo apt install ./dist/asus-control-center_1.2.8_amd64.deb
-sudo apt install ./dist/asuscraft-agent_1.2.8_amd64.deb  # optional
+sudo apt install ./dist/asus-control-center_1.2.9_amd64.deb
+sudo apt install ./dist/asuscraft-agent_1.2.9_amd64.deb  # optional
 ```
 
 ## Arch Linux
@@ -29,6 +29,18 @@ The PKGBUILDs live in `packaging/arch` (see its README):
 cd packaging/arch/asus-control-center && makepkg -si
 cd ../asuscraft-agent && makepkg -si                     # optional
 ```
+
+## AppImage
+
+Build with `packaging/build-appimage.sh` (needs `squashfs-tools`), then:
+
+```sh
+chmod +x dist/ASUSCraft-1.2.9-x86_64.AppImage
+./dist/ASUSCraft-1.2.9-x86_64.AppImage
+```
+
+The AppImage does not bundle GTK4/libadwaita. Hardware writes still need the
+whitelist helper and polkit policy from the RPM/DEB (or `./install.sh`).
 
 ## From source
 

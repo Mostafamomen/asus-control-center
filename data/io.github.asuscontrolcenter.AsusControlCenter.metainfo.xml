@@ -69,6 +69,18 @@
     <keyword>oled</keyword>
   </keywords>
   <releases>
+    <release version="1.2.9" date="2026-12-13">
+      <description>
+        <p>PC Health, a diagnostics engine, PDF reports and multi-distribution packages.</p>
+        <ul>
+          <li>PC Health dashboard: system, CPU, GPU, storage, battery, cooling, display and security checks with Healthy, Attention, Problem and Not Tested states and an explanation for each</li>
+          <li>Offline PDF report and a local diagnostic history (open, compare, delete; never uploaded)</li>
+          <li>GPU management under Graphics: supergfxctl modes, switcheroo-control, driver state separate from PCI power state, switching only after confirmation</li>
+          <li>Battery/AC graphics advice that never switches automatically</li>
+          <li>Fedora RPM, Debian DEB, Arch PKGBUILDs and AppImage</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.8" date="2026-12-13">
       <description>
         <p>A calmer, Apple-inspired interface, and packages for three distributions.</p>

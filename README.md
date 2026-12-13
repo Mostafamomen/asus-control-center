@@ -35,20 +35,47 @@ detailed diagnostic checks from earlier releases live in the second Scans tab.
 
 ## Features
 
+- **PC Health:** a dashboard of system, CPU, GPU, storage, battery, cooling, display and security checks with four honest states (Healthy, Attention, Problem, Not Tested), an explanation for every result, an offline PDF report and a local history you can open, compare and delete.
 - **Battery care:** charge limit (60 / 80 / 100 %) and charging mode where the embedded controller exposes them.
 - **Performance:** Quiet, Balanced and Performance profiles, with live fan speed and temperatures.
-- **GPU:** MUX switching (Hybrid / Ultimate) and NVIDIA telemetry; iGPU-only mode only where the firmware really exposes a dGPU switch.
+- **GPU:** MUX switching (Hybrid / Ultimate), NVIDIA telemetry, and a GPU management card that discovers supergfxctl modes and switcheroo-control; iGPU-only mode only where the firmware really exposes a dGPU switch. Switching always needs your confirmation.
 - **Display:** panel resolution, refresh rate and outputs, the hardware backlight, eye-care (night light) and e-reading (greyscale) modes.
 - **Keyboard and touchpad:** keyboard backlight level and touchpad on/off through the desktop's own setting.
 - **Scans:** hardware identification, ASUS compatibility, Linux service and driver integration, interface read verification and independent read/write capability states.
 - **Safe by design:** the app never runs as root. Hardware changes go through a small whitelist-only helper started with `pkexec`, so you are asked for your password and nothing else can be passed through. See [docs/security.md](docs/security.md).
-- **English and Arabic**, light and dark styles. The 1.2.8 interface uses one restrained palette (soft neutral canvas, white rounded cards, ASUS blue accent) with matching light and dark skins.
+- **English and Arabic**, light and dark styles. The 1.2.9 interface uses one restrained palette (soft neutral canvas, white rounded cards, ASUS blue accent) with matching light and dark skins.
+
+## PC Health, diagnostics and reports
+
+**PC Health** runs read-only checks and shows exactly four states:
+**Healthy**, **Attention**, **Problem** and **Not Tested**. A check that the
+machine or a tool cannot provide is Not Tested with the reason; it is never
+counted as healthy, and there is no invented health score.
+
+Scopes: quick, full, battery, graphics, storage and security. The same scans
+are reachable from the Scans section. The engine is also available without
+the GUI:
+
+```bash
+asus-control-center --diag                 # the text report
+asus-control-center --diag-pdf report.pdf  # and the PDF
+```
+
+The PDF is generated offline (no network), includes the measured values and
+their units, keeps serial numbers out, and lists failed, unsupported and
+skipped tests. From the PC Health page you choose where to save it.
+
+Every scan is also kept in a local history (newest first) where you can open,
+compare or delete it. The files are private to your user
+(`~/.local/share/asus-control-center/diagnostics`, 0700/0600) and are never
+uploaded.
 
 ## Screenshots
 
 | Light | Dark |
 |---|---|
 | ![Home](docs/screenshots/light/home.png) | ![Home, dark](docs/screenshots/dark/home.png) |
+| ![PC Health](docs/screenshots/light/health.png) | ![PC Health, dark](docs/screenshots/dark/health.png) |
 | ![Battery](docs/screenshots/light/battery.png) | ![Battery, dark](docs/screenshots/dark/battery.png) |
 | ![Graphics](docs/screenshots/light/gpu.png) | ![Graphics, dark](docs/screenshots/dark/gpu.png) |
 | ![Performance](docs/screenshots/light/performance.png) | ![Performance, dark](docs/screenshots/dark/performance.png) |
@@ -58,7 +85,7 @@ detailed diagnostic checks from earlier releases live in the second Scans tab.
 | ![Diagnostics](docs/screenshots/light/diagnostics.png) | ![Diagnostics, dark](docs/screenshots/dark/diagnostics.png) |
 | ![Settings](docs/screenshots/light/settings.png) | ![Settings, dark](docs/screenshots/dark/settings.png) |
 
-Every image is rendered from the 1.2.8 sources with
+Every image is rendered from the 1.2.9 sources with
 `asus-control-center --screenshot <dir>`, on a headless display, so the
 documentation never shows an older interface.
 
@@ -101,6 +128,15 @@ cd ../asuscraft-agent && makepkg -si     # optional
 ### Flatpak
 
 The Flatpak manifest is [`flatpak/io.github.asuscontrolcenter.asuscraft.yml`](flatpak/io.github.asuscontrolcenter.asuscraft.yml); the host agent is needed for the controls that touch the machine. See [docs/flatpak-install.md](docs/flatpak-install.md).
+
+### AppImage
+
+```bash
+chmod +x ASUSCraft-1.2.9-x86_64.AppImage
+./ASUSCraft-1.2.9-x86_64.AppImage
+```
+
+The AppImage contains the app and its data, but uses your distribution's GTK 4 / libadwaita. Hardware writes still need the whitelist helper and polkit policy, which the RPM/DEB install (or `./install.sh`).
 
 ### Which versions work
 
@@ -236,7 +272,7 @@ Reports from more laptops are the most useful contribution. Please open a [compa
 ### Making a release
 
 1. Bump the version in `Makefile`, `packaging/rpm/asus-control-center.spec` and `packaging/rpm/asuscraft-agent.spec` (with a `%changelog` entry in each), `debian/changelog` and the `<releases>` list in `data/io.github.asuscontrolcenter.AsusControlCenter.metainfo.xml`. `flatpak/verify-versions.sh` checks that they all agree.
-2. Commit, then tag and push: `git tag v1.2.8 && git push origin refactor/2.0 v1.2.8`.
+2. Commit, then tag and push: `git tag v1.2.9 && git push origin refactor/2.0 v1.2.9`.
 3. GitHub Actions builds the Fedora, EL 10 and Ubuntu packages and attaches them, with checksums, to the release for that tag.
 
 ## Credits and license

@@ -31,7 +31,7 @@ call `pacman` with sudo.
 ## Source checksum
 
 The PKGBUILDs download the GitHub tag archive and use `sha256sums=('SKIP')`
-until the v1.2.8 release exists. After the tag is published, run
+until the v1.2.9 release exists. After the tag is published, run
 `updpkgsums` in each directory to pin the real checksum.
 
 ## Remove

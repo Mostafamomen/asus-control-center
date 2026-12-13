@@ -1,5 +1,5 @@
 Name:           asus-control-center
-Version:        1.2.8
+Version:        1.2.9
 Release:        1%{?dist}
 Summary:        Battery, performance, GPU and display controls for ASUS laptops
 
@@ -61,6 +61,19 @@ appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/io.github.asusco
 %{_datadir}/asus-control-center/
 
 %changelog
+* Sun Dec 13 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.9-1
+- PC Health dashboard: system, CPU, GPU, storage, battery, cooling,
+  display and security checks with four honest states (Healthy,
+  Attention, Problem, Not Tested) and an explanation for every result.
+- Offline PDF PC Health report and a local diagnostic history
+  (open, compare, delete; 0700/0600, never uploaded).
+- GPU management under Graphics: supergfxctl modes, switcheroo-control,
+  driver state kept separate from PCI power state, and mode switching
+  only after explicit confirmation.
+- Battery/AC graphics advice that recommends but never switches.
+- Six diagnostic scopes reachable from Scans.
+- Packages for Fedora (RPM), Debian/Ubuntu (DEB), Arch Linux (PKGBUILD)
+  and AppImage.
 * Sun Dec 13 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.8-1
 - ASUSCraft 1.2.8: a calmer, Apple-inspired interface (one token palette,
   white rounded cards, hairline borders, restrained shadows, ASUS blue as

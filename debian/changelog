@@ -1,3 +1,26 @@
+asus-control-center (1.2.9) unstable; urgency=medium
+
+  * PC Health dashboard with a headless diagnostics engine: system, CPU,
+    GPU, storage, battery, cooling, display and security checks, each with
+    what was checked, what was detected and what to do. Unsupported checks
+    are "Not Tested", never "Healthy", and there is no invented score.
+  * Offline PDF PC Health report (Cairo/Pango, no new dependency) and a
+    local diagnostic history with open, compare and delete. Stored 0700/
+    0600 and never uploaded.
+  * GPU management under Graphics: supergfxctl modes when available,
+    switcheroo-control detection, NVIDIA driver state shown separately
+    from the PCI power state, and mode switching only after an explicit
+    confirmation with a logout/reboot warning.
+  * Battery/AC graphics advice that recommends but never switches modes.
+  * Six diagnostic scopes (quick, full, battery, graphics, storage,
+    security) reachable from the Scans section.
+  * Packages for RPM, DEB (app and agent), Arch Linux PKGBUILDs and
+    AppImage.
+  * The 1.2.7/1.2.8 fixes are retained: agent deadlock, single agent
+    instance, protocol handshake, verified battery writes.
+
+ -- Mostafa Momen <mostafamomen6521@gmail.com>  Sun, 13 Dec 2026 19:00:00 +0300
+
 asus-control-center (1.2.8) unstable; urgency=medium
 
   * ASUSCraft 1.2.8: a calmer, Apple-inspired interface with one token

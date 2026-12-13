@@ -1,69 +1,118 @@
-# ASUSCraft 1.2.8
+# ASUSCraft 1.2.9
 
 ASUSCraft is a native GTK 4 / libadwaita laptop manager for ASUS laptops on
-Linux, in the spirit of MyASUS. 1.2.8 is a design and packaging release: the
-hardware controls and the 1.2.7 fixes stay, the interface is rebuilt around a
-calmer visual language, and the app is packaged for Fedora, Debian-based
-systems and Arch Linux.
+Linux, in the spirit of MyASUS. 1.2.9 adds a PC Health dashboard with a real
+diagnostics engine, offline PDF reports, local diagnostic history, advanced
+GPU management and packages for four distribution formats.
 
-## Highlights
+## Highlights since 1.2.5
 
-- **Apple-inspired interface.** A white navigation rail, a soft neutral
-  canvas, a floating rounded content panel, white cards with hairline
-  borders and restrained shadows. ASUS blue (`#006CE1`) is the only
-  saturated colour; secondary text is muted grey. This is a design
-  direction, not a copy of Apple assets or branding.
-- **One theme, two skins.** Light and dark are generated from the same rule
-  set with a token palette, so a control cannot be styled in one skin and
-  forgotten in the other. The dark skin uses deep charcoal surfaces and a
-  lighter blue for readable text.
-- **Refined spacing and typography** across Home, Controls, Scans,
-  Settings and the sign-in page, with short, restrained transitions.
-- **Three packaging formats.** Fedora RPM (app and agent), Debian DEB
-  (app and agent) and Arch Linux PKGBUILDs. The Flatpak manifest is kept
-  and verified.
-- **Display stays hardware-focused.** Panel model, resolution, refresh rate,
-  outputs, hardware backlight, eye-care and e-reading. There is no OLED
-  dimming slider.
-- **All 1.2.7 fixes retained:** the host-agent client no longer deadlocks,
-  only one agent runs per session bus, the client checks the agent's
-  interface version, and battery limits are read back and verified.
+- **1.2.7** fixed the battery controls (read-only firmware interfaces are no
+  longer written, every write is read back), removed the OLED dimming slider
+  from Display, fixed a host-agent client deadlock and enforced one agent per
+  session bus with an interface-version handshake.
+- **1.2.8** rebuilt the interface around one restrained palette (soft neutral
+  canvas, white rounded cards, hairline borders, ASUS blue `#006CE1`), with
+  matching light and dark skins generated from one rule set.
+- **1.2.9** adds PC Health, the diagnostics engine, PDF reports, history, GPU
+  management and the multi-distribution packaging.
+
+## PC Health and diagnostics
+
+- New **PC Health** section: an overview of the four honest states and a card
+  per area (System, CPU, Graphics, Storage, Battery, Cooling, Display,
+  Security).
+- Every check explains **what was checked**, **what was detected** (with
+  units) and **what to do**.
+- Unsupported checks are **Not Tested** with the reason. They never count as
+  Healthy, and there is no invented health score.
+- Six scopes: quick, full, battery, graphics, storage, security. They are on
+  the PC Health page and in the Scans section.
+- The engine is also available headlessly:
+
+  ```sh
+  asus-control-center --diag                # text report
+  asus-control-center --diag-pdf report.pdf # text + PDF
+  ```
+
+## PDF report and history
+
+- The PDF is generated **offline** with Cairo/Pango, uses no new dependency,
+  and includes the measured values, units, warnings, recommendations and the
+  failed / unsupported / skipped tests. Serial numbers are omitted.
+- You choose the destination in the save dialog.
+- Every scan is also kept locally (newest first) with **Open**, **Compare**
+  and **Delete**. Files live in
+  `~/.local/share/asus-control-center/diagnostics` (0700 directory, 0600
+  files) and are never uploaded anywhere.
+
+## GPU management
+
+Under **Graphics → GPU management**:
+
+- supergfxctl modes when both the tool and `supergfxd` are present, with the
+  current mode, supported modes, vendor, power status and pending change.
+- switcheroo-control detection for per-application GPU selection.
+- **Driver state is shown separately from the PCI power state.** A suspended
+  GPU is not the same as an unloaded driver, and neither proves the GPU is
+  powered off.
+- Switching is enabled only for a daemon-supported mode and only after an
+  explicit confirmation dialog that warns about the screen going off and a
+  logout/reboot. ASUSCraft never switches automatically.
+
+On battery the diagnostics recommend Hybrid (or warn when the dGPU is awake
+or the MUX is in Ultimate); on AC they confirm that Hybrid or Ultimate is
+allowed. The recommendation never changes anything.
 
 ## Packages
 
-| Distribution | Package |
+| Format | Artifact |
 |---|---|
-| Fedora / RHEL family | `asus-control-center-1.2.8-1.fc45.x86_64.rpm`, `asuscraft-agent-1.2.8-1.fc45.x86_64.rpm` |
-| Debian / Ubuntu / Mint | `asus-control-center_1.2.8_amd64.deb`, `asuscraft-agent_1.2.8_amd64.deb` |
+| Fedora / RHEL | `asus-control-center-1.2.9-1.fc45.x86_64.rpm`, `asuscraft-agent-1.2.9-1.fc45.x86_64.rpm` (+ source RPMs) |
+| Debian / Ubuntu / Mint | `asus-control-center_1.2.9_amd64.deb`, `asuscraft-agent_1.2.9_amd64.deb` |
 | Arch Linux | `packaging/arch/*/PKGBUILD` |
+| AppImage | `ASUSCraft-1.2.9-x86_64.AppImage` (GTK4/libadwaita are system libraries) |
 | Flatpak | `flatpak/io.github.asuscontrolcenter.asuscraft.yml` |
 
 ## Installation
 
-Fedora:
-
 ```sh
-sudo dnf install ./asus-control-center-1.2.8-1.fc45.x86_64.rpm
-sudo dnf install ./asuscraft-agent-1.2.8-1.fc45.x86_64.rpm   # optional
-```
+# Fedora
+sudo dnf install ./asus-control-center-1.2.9-1.fc45.x86_64.rpm
+sudo dnf install ./asuscraft-agent-1.2.9-1.fc45.x86_64.rpm   # optional
 
-Debian-based:
+# Debian / Ubuntu / Mint
+sudo apt install ./asus-control-center_1.2.9_amd64.deb
+sudo apt install ./asuscraft-agent_1.2.9_amd64.deb           # optional
 
-```sh
-sudo apt install ./asus-control-center_1.2.8_amd64.deb
-sudo apt install ./asuscraft-agent_1.2.8_amd64.deb           # optional
-```
-
-Arch Linux:
-
-```sh
+# Arch Linux
 cd packaging/arch/asus-control-center && makepkg -si
 cd ../asuscraft-agent && makepkg -si                        # optional
+
+# AppImage
+chmod +x ASUSCraft-1.2.9-x86_64.AppImage
+./ASUSCraft-1.2.9-x86_64.AppImage
 ```
 
-The host agent is optional. It is needed by the Flatpak build and by the
-controls that must reach the desktop session; the app works without it and
-says which controls are unavailable.
+Dependencies: GTK 4 and libadwaita 1.5+ (system libraries), polkit/pkexec for
+hardware writes, hicolor icons. `asusctl`, `supergfxctl` and `iw` are optional
+and are discovered at runtime.
+
+## Tests and honesty
+
+Verified on an ASUS Vivobook Pro 15 N6506CU (Intel Core Ultra 9 285H,
+RTX 4050, 2880x1620 120 Hz OLED) with Fedora 45 / KDE Plasma:
+
+- clean builds of the app and the agent, the full `--check` and `--check`
+  agent suites, the helper sandbox, theme parity, AppStream and desktop
+  validation, and the version/permission verifiers;
+- the diagnostics engine and PDF generation run headlessly on this hardware;
+- RPM and DEB packages were built and inspected, and the AppImage was
+  extracted and executed with `--version`.
+
+Not verified here: hardware write operations (they need an interactive
+polkit prompt), installation on a real Debian or Arch system, and a Flatpak
+build (the builder is not available in this environment).
 
 ## Known limitations
 
@@ -72,13 +121,8 @@ says which controls are unavailable.
   verified dGPU power switch.
 - The GPU MUX change is applied at shutdown and verified after the next
   boot; it is never applied automatically in-session.
-- Hardware writes need the polkit helper and an administrator password.
-- The 1.2.8 packages were built on Fedora 45; the DEB and PKGBUILD metadata
-  were validated, but they were not installed on Debian or Arch in this
-  environment.
-- Hardware writes were not exercised in this release build; the helper is
-  covered by its sandbox test suite.
-
-ASUSCraft was developed and checked on an ASUS Vivobook Pro 15 N6506CU
-(Intel Core Ultra 9 285H, RTX 4050, 2880x1620 120 Hz OLED) with Fedora 45
-and KDE Plasma on Wayland.
+- SMART data needs read access to the raw device; without it the check is
+  Not Tested with the reason.
+- Linux does not report whether a panel is OLED, so that check is Not Tested
+  rather than guessed.
+- The AppImage does not bundle GTK4/libadwaita.

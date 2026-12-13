@@ -1,5 +1,5 @@
 Name:           asuscraft-agent
-Version:        1.2.8
+Version:        1.2.9
 Release:        1%{?dist}
 Summary:        The ASUSCraft host agent: lets a sandboxed ASUSCraft reach the hardware
 
@@ -60,6 +60,11 @@ make -C agent
 %{_datadir}/asuscraft-agent/
 
 %changelog
+* Sun Dec 13 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.9-1
+- The host agent for ASUSCraft 1.2.9, released together with the app.
+- The shared command table gained the read-only SMART data query and the
+  supergfxctl queries used by PC Health and GPU management. The D-Bus
+  interface version stays 1.0.
 * Sun Dec 13 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.8-1
 - The host agent for ASUSCraft 1.2.8, released together with the app
   (RPM, DEB and Arch packages).

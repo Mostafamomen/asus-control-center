@@ -31,7 +31,7 @@ standard library.
 | `src/control/hostcmd.cpp` / `.h` | **One way to reach the host**: `acc_host_run()` uses the agent when connected and runs locally otherwise. |
 | `src/control/agent.cpp` / `.h` | Client for the host agent: detection (NameHasOwner -> StartServiceByName -> GetInfo), state, and method calls. The app owns no bus name. |
 | `src/control/asusd.cpp` / `.h` | asusd (asusctl) D-Bus client: platform profile, AC/battery profiles, GPU MUX queue and `asus-shutdown` state. Every setter re-reads the service and fails unless the value really changed. |
-| `src/control/gfx.cpp` / `.h` | GPU/dGPU state: MUX posture, runtime power, supergfxd conflicts, firmware dGPU switch. Integrated mode is never offered from a file's existence alone. |
+| `src/control/gfx.cpp` / `.h` | GPU/dGPU state: MUX posture, runtime power, supergfxd conflicts, firmware dGPU switch, and the advanced management snapshot (supergfxctl modes, switcheroo-control, driver vs PCI power state). Integrated mode is never offered from a file's existence alone; a mode switch is a separate, confirmed action. |
 | `src/control/muxreq.cpp` / `.h` | The MUX request record: classify the request after a reboot as pending / verified / failed, and explain the reason from the journal. |
 | `src/control/backlight.cpp` / `.h` | Hardware panel backlight via logind `Session.SetBrightness` (user session, no root). |
 | `src/control/brightness.cpp` / `.h` | OLED dim bridge: reads/writes one GSettings key of the bundled Soft Brightness Plus extension, clamped 10-100 %. |
@@ -41,11 +41,16 @@ standard library.
 | `src/control/nlsettings.cpp` / `.h` | The only place that reads or writes the GNOME night-light schema, one key at a time. |
 | `src/control/touchpadctl.cpp` / `.h` | Touchpad switch through the desktop's own setting (GNOME schema), gated on GNOME in both the local and agent paths. |
 | `src/user/user.cpp` / `.h` | Local account for the login page: salted PBKDF2-HMAC-SHA256 password, config forced to 0600, boot-scoped "stay signed in". |
-| `src/ui/window.cpp` / `.h` | Main window: header, the two-row sidebar (Controls, Scans), stack (controls, scans, settings), theme/language rebuild, refresh glue. Settings lives in the header menu, not the sidebar. |
-| `src/ui/controls.cpp` / `.h` | The Controls section: a tab bar and stack over the six control groups. Maps old page ids to the right tab. |
+| `src/ui/window.cpp` / `.h` | Main window: header, the sidebar (Home, PC Health, Controls with its groups, Scans), stack (home, health, controls, scans, settings), theme/language rebuild, refresh glue, `--page` and the offscreen `--screenshot` mode. Settings lives in the header menu, not the sidebar. |
+| `src/ui/health.cpp` / `.h` | The PC Health dashboard: the diagnostics engine in a worker thread, the four-state summary, per-area result cards, PDF export and the local history (open/compare/delete). |
+| `src/ui/gpu_manage.cpp` / `.h` | The GPU management card under Graphics: tool/mode discovery, driver vs PCI power state, and the confirmed supergfxctl switch. |
+| `src/ui/controls.cpp` / `.h` | The Controls section: a stack over the eight control groups. Maps old page ids to the right group. |
 | `src/ui/scans.cpp` / `.h` | The Scans section: the structured read-only scan engine (device, ASUS compatibility, Linux integration, hardware interfaces, environment), report export, and the retained detailed diagnostics tab. |
 | `src/ui/pages.cpp` / `.h` | The control groups: Battery, Performance, GPU, Display, Keyboard, Touchpad, plus the secondary Settings page. Each is a MyASUS-style `.accentcard` with honest state and gated controls. |
-| `src/ui/sysdiag.cpp` / `.h` | The detailed diagnostic checks (hardware checks, software checks, service checks, report text) shown in the Scans diagnostics tab. |
+| `src/ui/sysdiag.cpp` / `.h` | The detailed interactive diagnostic checks (hardware checks, software checks, service checks, report text) shown in the Scans diagnostics tab. |
+| `src/diag/diag.cpp` / `.h` | The headless diagnostics engine: collectors for system, CPU, GPU, storage, battery, cooling, display and security; four honest states; text export. No UI, no hardware writes. |
+| `src/diag/diagreport.cpp` | The offline A4 PDF report: Cairo PDF surface + Pango, branded, no serial numbers, with warnings, recommendations and skipped tests. |
+| `src/diag/diaghistory.cpp` | Local diagnostic history: TSV files in a 0700 directory (0600 files), list/load/save/delete and the comparison between two reports. |
 | `src/ui/specs.cpp` / `.h` | "Laptop specifications" dialog: a read-only snapshot of everything the probes know, plus per-control support status. Opened from Scans. |
 | `src/ui/mcui.cpp` / `.h` | **MyASUS UI kit**: `mc_page`, `mc_page_head`, `mc_panel`, `mc_card`, `mc_group`, `mc_feature`, `mc_row`, `mc_switch`, `mc_primary`, `mc_pill`, the brand mark and the grayscale wrapper. |
 | `src/ui/ring.cpp` / `.h` | Cairo doughnut gauge used by the battery and thermal cards. |

@@ -9,7 +9,7 @@ set -u
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$DIR" || exit 1
 
-EXPECTED="${1:-1.2.8}"
+EXPECTED="${1:-1.2.9}"
 fail () { echo "FAIL: $*" >&2; exit 1; }
 
 get () { # file, sed-expression

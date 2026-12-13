@@ -1,5 +1,42 @@
 # Changelog
 
+The complete history since 1.2.5 is the 1.2.9, 1.2.8 and 1.2.7 entries below.
+
+## 1.2.9 (2026-12-13)
+
+- **PC Health dashboard** (new primary section): system, CPU, GPU, storage,
+  battery, cooling, display and security checks. Each result says what was
+  checked, what was detected (with units) and what to do. Four states only:
+  Healthy, Attention, Problem, Not Tested. There is no invented score, and
+  a check that cannot run is Not Tested, never Healthy.
+- **Diagnostics engine** (`src/diag/`): a headless, structured engine shared
+  by the dashboard, the PDF report and the history. It reads the kernel,
+  the existing probes and fixed-argv tools; it never writes to hardware.
+  Available headlessly as `asus-control-center --diag` and
+  `--diag-pdf FILE`.
+- **PDF PC Health report**: generated offline with Cairo/Pango (no new
+  dependency), branded, A4, with measured values and units, warnings and
+  recommendations, failed/unsupported/skipped sections. Serial numbers are
+  not included. The save path is chosen by the user.
+- **Diagnostic history**: local-only, newest first, with open, compare and
+  delete. Files are 0600 in a 0700 directory and are never uploaded.
+- **GPU management under Graphics**: supergfxctl modes when the tool and the
+  daemon are present, switcheroo-control detection, NVIDIA driver state kept
+  separate from the PCI power state, and mode switching only after an
+  explicit confirmation with a logout/reboot warning.
+- **Battery / AC graphics advice**: recommends Hybrid on battery or warns
+  when the dGPU is awake or the MUX is in Ultimate, but never switches
+  automatically.
+- **Six diagnostic scopes** (quick, full, battery, graphics, storage,
+  security) reachable from Scans.
+- **Packaging**: Fedora RPM, Debian DEB for the app and the agent, Arch Linux
+  PKGBUILDs and an AppImage.
+- Fixed: the NVIDIA GPU is detected even when its DRM driver is not loaded;
+  the throttle check samples a live window instead of treating a boot-time
+  counter as current throttling; SMART permission failures are Not Tested
+  instead of a false "drive failing"; the charge-limit preset never shows a
+  false 100 % for an unreadable value.
+
 ## 1.2.8 (2026-12-13)
 
 - New interface, inspired by macOS and Apple's system apps while staying a

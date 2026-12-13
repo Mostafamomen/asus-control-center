@@ -5,7 +5,7 @@
 # The source archive is the GitHub tag v$pkgver. Replace SKIP with the
 # archive's sha256 (updpkgsums) once the release is published.
 pkgname=asus-control-center
-pkgver=1.2.8
+pkgver=1.2.9
 pkgrel=1
 pkgdesc="Battery, performance, GPU and display controls for ASUS laptops"
 arch=('x86_64' 'aarch64')
