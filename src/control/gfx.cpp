@@ -5,8 +5,11 @@
 #include "hostcmd.h"
 #include "../probe/probe.h"
 #include "../probe/devs.h"
+#include "../probe/gpudev.h"
+#include "asusd.h"
 
 #include <gio/gio.h>
+#include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -432,4 +435,362 @@ acc_gpu_set_mode (const gchar *mode, gchar **err)
   g_free (out);
   g_free (e);
   return ok;
+}
+
+/* --------------------------------------------------- graphics verdict -- */
+
+const gchar *
+acc_gpu_mode_id (AccGpuMode m)
+{
+  switch (m)
+    {
+    case ACC_GPU_MODE_IGPU:   return "igpu";
+    case ACC_GPU_MODE_DGPU:   return "dgpu";
+    case ACC_GPU_MODE_HYBRID: return "hybrid";
+    default:                  return "unknown";
+    }
+}
+
+const gchar *
+acc_gpu_mode_label (AccGpuMode m)
+{
+  switch (m)
+    {
+    case ACC_GPU_MODE_IGPU:   return "Integrated (iGPU)";
+    case ACC_GPU_MODE_DGPU:   return "Dedicated (dGPU)";
+    case ACC_GPU_MODE_HYBRID: return "Hybrid";
+    default:                  return "Unknown";
+    }
+}
+
+/* Which GPU owns the connected internal panel connector. This is the
+ * wiring, not the renderer: a hybrid laptop wires eDP to the integrated
+ * GPU even while an application renders on the discrete one.
+ * Returns 0 Intel, 1 NVIDIA, 2 another vendor, -1 unknown. */
+static gint
+edp_owner (void)
+{
+  GDir *d = g_dir_open ("/sys/class/drm", 0, NULL);
+  if (!d)
+    return -1;
+
+  gint found = -1;
+  const gchar *n;
+  while (found < 0 && (n = g_dir_read_name (d)))
+    {
+      /* cardN-eDP-1 (the internal panel; also Lunchbox/eDP-2 on some) */
+      if (strncmp (n, "card", 4) != 0 || !strstr (n, "-eDP"))
+        continue;
+      gchar *base = g_build_filename ("/sys/class/drm", n, NULL);
+      gchar *stp = g_build_filename (base, "status", NULL);
+      gchar *status = acc_read_trim (stp);
+      g_free (stp);
+      g_free (base);
+      if (g_strcmp0 (status, "connected") != 0)
+        {
+          g_free (status);
+          continue;
+        }
+      g_free (status);
+
+      /* card1-eDP-1 -> card1 -> its PCI device -> vendor */
+      gchar *card = g_strndup (n, (gsize) (strchr (n, '-') - n));
+      gchar *link = g_build_filename ("/sys/class/drm", card, "device", NULL);
+      gchar *real = g_file_read_link (link, NULL);
+      gchar *slot = real ? g_path_get_basename (real) : NULL;
+      g_free (link);
+      g_free (real);
+      g_free (card);
+      if (!slot)
+        continue;
+
+      gchar *vp = g_build_filename ("/sys/bus/pci/devices", slot, "vendor",
+                                    NULL);
+      gchar *v = acc_read_trim (vp);
+      g_free (vp);
+      g_free (slot);
+      if (!v)
+        continue;
+      if (g_ascii_strcasecmp (v, "0x8086") == 0)
+        found = 0;
+      else if (g_ascii_strcasecmp (v, "0x10de") == 0)
+        found = 1;
+      else
+        found = 2;
+      g_free (v);
+    }
+  g_dir_close (d);
+  return found;
+}
+
+/* The firmware MUX: 0 = internal panel on the discrete GPU, 1 = on the
+ * integrated GPU. asusd is asked first because it also reads the armoury
+ * interface; the sysfs file is the direct fallback. -1 when unknown. */
+static gint
+mux_mode (void)
+{
+  AsusdGpuState st;
+  if (acc_asusd_gpu (&st) && st.current >= 0 && st.current <= 1)
+    return st.current;
+
+  gchar *p = acc_dev_wmi_file ("gpu_mux_mode");
+  gint v = p ? acc_read_int (p, -1) : -1;
+  g_free (p);
+  return (v == 0 || v == 1) ? v : -1;
+}
+
+void
+acc_gpu_probe (AccGpuProbe *out)
+{
+  if (!out)
+    return;
+  memset (out, 0, sizeof *out);
+  out->mux = -1;
+  out->edp = -1;
+
+  GpuDev devs[8];
+  gint n = gpudev_read (devs, 8);
+  for (gint i = 0; i < n; i++)
+    {
+      if (devs[i].is_intel)
+        {
+          out->intel_present = TRUE;
+          out->intel_bound |= devs[i].driver[0] != '\0';
+          if (!out->intel_name[0])
+            g_strlcpy (out->intel_name, devs[i].name[0] ? devs[i].name : "Intel",
+                       sizeof out->intel_name);
+          if (!out->intel_driver[0])
+            g_strlcpy (out->intel_driver, devs[i].driver,
+                       sizeof out->intel_driver);
+          if (!out->intel_pci[0])
+            g_strlcpy (out->intel_pci, devs[i].pci_id,
+                       sizeof out->intel_pci);
+        }
+      else if (devs[i].is_nvidia)
+        {
+          out->nvidia_present = TRUE;
+          out->nvidia_bound |= devs[i].driver[0] != '\0';
+          if (!out->nvidia_name[0])
+            g_strlcpy (out->nvidia_name,
+                       devs[i].name[0] ? devs[i].name : "NVIDIA",
+                       sizeof out->nvidia_name);
+          if (!out->nvidia_driver[0])
+            g_strlcpy (out->nvidia_driver, devs[i].driver,
+                       sizeof out->nvidia_driver);
+          if (!out->nvidia_pci[0])
+            g_strlcpy (out->nvidia_pci, devs[i].pci_id,
+                       sizeof out->nvidia_pci);
+        }
+    }
+
+  out->nvidia_module = acc_path_exists ("/sys/module/nvidia");
+  out->supergfxd_running = supergfxd_owned ();
+  out->mux = mux_mode ();
+  out->edp = edp_owner ();
+
+  /* The daemon's answer is only trusted while the daemon owns its name:
+   * a stopped daemon's cached "mode" file is not a statement about now. */
+  if (out->supergfxd_running)
+    sg_query (ACC_CMD_SUPERGFX_GET, out->sgfx_mode, sizeof out->sgfx_mode);
+}
+
+/* Map supergfxctl's vocabulary onto the four modes. Vfio and Egpu are
+ * real daemon modes but they are not one of the four user-facing
+ * configurations, so they stay Unknown instead of being rounded. */
+static AccGpuMode
+mode_from_sgfx (const gchar *s)
+{
+  if (!s || !*s)
+    return ACC_GPU_MODE_UNKNOWN;
+  if (g_ascii_strcasecmp (s, "Integrated") == 0)
+    return ACC_GPU_MODE_IGPU;
+  if (g_ascii_strcasecmp (s, "Hybrid") == 0)
+    return ACC_GPU_MODE_HYBRID;
+  if (g_ascii_strcasecmp (s, "AsusMuxDgpu") == 0)
+    return ACC_GPU_MODE_DGPU;
+  return ACC_GPU_MODE_UNKNOWN;
+}
+
+static void
+verdict_note (AccGpuVerdict *v, const gchar *fmt, ...)
+{
+  va_list ap;
+  va_start (ap, fmt);
+  gchar *s = g_strdup_vprintf (fmt, ap);
+  va_end (ap);
+  if (v->note[0])
+    g_strlcat (v->note, " ", sizeof v->note);
+  g_strlcat (v->note, s, sizeof v->note);
+  g_free (s);
+}
+
+AccGpuVerdict
+acc_gpu_classify (const AccGpuProbe *p)
+{
+  AccGpuVerdict v;
+  memset (&v, 0, sizeof v);
+  v.mode = ACC_GPU_MODE_UNKNOWN;
+
+  if (!p)
+    {
+      g_strlcpy (v.evidence, "No probe data.", sizeof v.evidence);
+      return v;
+    }
+
+  /* One GPU of a kind is unconditional: there is nothing to choose. */
+  if (!p->intel_present && !p->nvidia_present)
+    {
+      g_strlcpy (v.evidence,
+                 "No display controller was found in /sys/class/drm or on "
+                 "the PCI bus.", sizeof v.evidence);
+      return v;
+    }
+
+  /* Each source answers the same question independently. UNKNOWN means
+   * "this source cannot answer here", never "no". */
+  AccGpuMode by_mux = ACC_GPU_MODE_UNKNOWN;
+  const gchar *mux_why = NULL;
+  if (p->mux == 1 && p->intel_present)
+    {
+      by_mux = p->nvidia_present ? ACC_GPU_MODE_HYBRID : ACC_GPU_MODE_IGPU;
+      mux_why = "the firmware MUX reports the internal panel on the integrated GPU";
+    }
+  else if (p->mux == 0 && p->nvidia_present)
+    {
+      by_mux = ACC_GPU_MODE_DGPU;
+      mux_why = "the firmware MUX reports the internal panel on the NVIDIA GPU";
+    }
+
+  AccGpuMode by_sgfx = mode_from_sgfx (p->sgfx_mode);
+  if (by_sgfx == ACC_GPU_MODE_IGPU && !p->intel_present)
+    by_sgfx = ACC_GPU_MODE_UNKNOWN;
+  if (by_sgfx == ACC_GPU_MODE_HYBRID && !p->nvidia_present)
+    by_sgfx = p->intel_present ? ACC_GPU_MODE_IGPU : ACC_GPU_MODE_UNKNOWN;
+  if (by_sgfx == ACC_GPU_MODE_DGPU && !p->nvidia_present)
+    by_sgfx = ACC_GPU_MODE_UNKNOWN;
+
+  AccGpuMode by_edp = ACC_GPU_MODE_UNKNOWN;
+  const gchar *edp_why = NULL;
+  if (p->edp == 0 && p->intel_present)
+    {
+      by_edp = p->nvidia_present ? ACC_GPU_MODE_HYBRID : ACC_GPU_MODE_IGPU;
+      edp_why = "the connected internal panel is owned by the integrated GPU";
+    }
+  else if (p->edp == 1 && p->nvidia_present)
+    {
+      by_edp = ACC_GPU_MODE_DGPU;
+      edp_why = "the connected internal panel is owned by the NVIDIA GPU";
+    }
+
+  /* Authority order: firmware wiring, then the graphics daemon, then the
+   * DRM connector. A later source can only confirm or contradict. */
+  AccGpuMode primary = ACC_GPU_MODE_UNKNOWN;
+  const gchar *why = NULL;
+  const gchar *primary_src = NULL;
+  if (by_mux != ACC_GPU_MODE_UNKNOWN)
+    {
+      primary = by_mux;
+      why = mux_why;
+      primary_src = "the firmware MUX";
+    }
+  else if (by_sgfx != ACC_GPU_MODE_UNKNOWN)
+    {
+      primary = by_sgfx;
+      why = "supergfxctl reports this mode";
+      primary_src = "supergfxctl";
+    }
+  else if (by_edp != ACC_GPU_MODE_UNKNOWN)
+    {
+      primary = by_edp;
+      why = edp_why;
+      primary_src = "the DRM connector";
+    }
+
+  if (primary == ACC_GPU_MODE_UNKNOWN)
+    {
+      if (p->intel_present && !p->nvidia_present)
+        {
+          v.mode = ACC_GPU_MODE_IGPU;
+          g_strlcpy (v.evidence,
+                     "Only an integrated display controller is present.",
+                     sizeof v.evidence);
+          v.confident = TRUE;
+        }
+      else if (p->nvidia_present && !p->intel_present)
+        {
+          v.mode = ACC_GPU_MODE_DGPU;
+          g_strlcpy (v.evidence,
+                     "Only a dedicated display controller is present.",
+                     sizeof v.evidence);
+          v.confident = TRUE;
+        }
+      else
+        {
+          g_strlcpy (v.evidence,
+                     "Both an integrated and a discrete GPU are present, but "
+                     "neither the firmware MUX, supergfxctl nor the connected "
+                     "internal panel says which one drives the display.",
+                     sizeof v.evidence);
+          if (!p->supergfxd_running)
+            verdict_note (&v, "supergfxd is not running; the graphics mode "
+                              "cannot be confirmed by the daemon.");
+          verdict_note (&v, "Check Graphics -> GPU management, or run "
+                            "supergfxctl -g, to see the mode.");
+        }
+      return v;
+    }
+
+  v.mode = primary;
+  g_strlcpy (v.evidence, why ? why : "", sizeof v.evidence);
+
+  /* Cross-check against every other source that answered. The source that
+   * decided is not repeated back at itself. */
+  struct { AccGpuMode m; const gchar *name; } others[] = {
+    { by_sgfx, "supergfxctl" },
+    { by_edp,  "the DRM connector" },
+    { by_mux,  "the firmware MUX" },
+  };
+  guint agree = 0, answered = 0;
+  for (guint i = 0; i < G_N_ELEMENTS (others); i++)
+    {
+      if (others[i].m == ACC_GPU_MODE_UNKNOWN)
+        continue;
+      answered++;
+      if (g_strcmp0 (others[i].name, primary_src) == 0)
+        continue;
+      if (others[i].m == primary)
+        {
+          agree++;
+          const gchar *via = g_strcmp0 (others[i].name, "supergfxctl") == 0
+            ? "supergfxctl" : others[i].name;
+          gchar *a = g_strdup_printf ("confirmed by %s", via);
+          if (v.evidence[0])
+            g_strlcat (v.evidence, "; ", sizeof v.evidence);
+          g_strlcat (v.evidence, a, sizeof v.evidence);
+          g_free (a);
+        }
+      else
+        {
+          v.conflict = TRUE;
+          gchar *a = g_strdup_printf ("%s reports %s", others[i].name,
+                                      acc_gpu_mode_label (others[i].m));
+          verdict_note (&v, "%s, which disagrees with %s.", a,
+                        acc_gpu_mode_label (primary));
+          g_free (a);
+        }
+    }
+
+  /* Two agreeing sources settle it. A lone firmware-MUX reading or a lone
+   * connected-connector reading is a direct observation of the wiring, so
+   * it stands on its own; a lone supergfxctl answer is cached daemon state
+   * and is reported with a caveat. */
+  v.confident = !v.conflict
+                && (agree > 0
+                    || (answered == 1
+                        && g_strcmp0 (primary_src, "supergfxctl") != 0));
+  if (!v.confident && !v.note[0])
+    verdict_note (&v, "Only one source answered, so the mode is reported "
+                      "with that caveat.");
+
+  return v;
 }

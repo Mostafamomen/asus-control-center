@@ -5,7 +5,7 @@
 # The privileged helper and the polkit policy belong to
 # asus-control-center; install that package too for hardware writes.
 pkgname=asuscraft-agent
-pkgver=1.2.9
+pkgver=1.3.0
 pkgrel=1
 pkgdesc="Host agent for ASUSCraft: lets the Flatpak build reach the machine"
 arch=('x86_64' 'aarch64')

@@ -30,20 +30,21 @@ expose stays disabled with the reason instead of failing.
 **Scans** is read-only. It identifies the machine, checks ASUS compatibility,
 detects the ASUS Linux services and kernel interfaces, and reports each
 capability as Supported, Detected, Needs verification, Warning, Failed or Not
-available. It never writes to the hardware, and it exports a text report. The
-detailed diagnostic checks from earlier releases live in the second Scans tab.
+available. It never writes to the hardware, and it exports a text report. Its
+second tab is **Testing**, where every automated check can be run on its own.
 
 ## Features
 
-- **PC Health:** a dashboard of system, CPU, GPU, storage, battery, cooling, display and security checks with four honest states (Healthy, Attention, Problem, Not Tested), an explanation for every result, an offline PDF report and a local history you can open, compare and delete.
+- **PC Health:** an audited set of system, CPU, graphics, storage, battery, cooling, display and security checks with four honest states (Healthy, Attention, Problem, Not Tested), what was checked, what was detected, why it has its status and what to do, an offline PDF report and a local history you can open, compare and delete.
+- **Testing:** run one check, one category or everything, with progress, five outcome counts (passed, warning, failed, not tested, skipped), timestamps, the previous result and a copyable report. Read-only, and never counted as a health score.
 - **Battery care:** charge limit (60 / 80 / 100 %) and charging mode where the embedded controller exposes them.
 - **Performance:** Quiet, Balanced and Performance profiles, with live fan speed and temperatures.
-- **GPU:** MUX switching (Hybrid / Ultimate), NVIDIA telemetry, and a GPU management card that discovers supergfxctl modes and switcheroo-control; iGPU-only mode only where the firmware really exposes a dGPU switch. Switching always needs your confirmation.
+- **GPU:** MUX switching (Hybrid / Ultimate), NVIDIA telemetry, and graphics-mode detection that reports Integrated, Dedicated, Hybrid or Unknown from the firmware MUX, supergfxctl and the DRM connector, cross-checked. The presence of an NVIDIA GPU never implies Dedicated, and switching always needs your confirmation.
 - **Display:** panel resolution, refresh rate and outputs, the hardware backlight, eye-care (night light) and e-reading (greyscale) modes.
 - **Keyboard and touchpad:** keyboard backlight level and touchpad on/off through the desktop's own setting.
 - **Scans:** hardware identification, ASUS compatibility, Linux service and driver integration, interface read verification and independent read/write capability states.
 - **Safe by design:** the app never runs as root. Hardware changes go through a small whitelist-only helper started with `pkexec`, so you are asked for your password and nothing else can be passed through. See [docs/security.md](docs/security.md).
-- **English and Arabic**, light and dark styles. The 1.2.9 interface uses one restrained palette (soft neutral canvas, white rounded cards, ASUS blue accent) with matching light and dark skins.
+- **English and Arabic**, light and dark styles. The interface uses one restrained palette (soft neutral canvas, white rounded cards, ASUS blue accent) with matching light and dark skins.
 
 ## PC Health, diagnostics and reports
 
@@ -53,7 +54,7 @@ machine or a tool cannot provide is Not Tested with the reason; it is never
 counted as healthy, and there is no invented health score.
 
 Scopes: quick, full, battery, graphics, storage and security. The same scans
-are reachable from the Scans section. The engine is also available without
+are reachable from Scans → Testing. The engine is also available without
 the GUI:
 
 ```bash
@@ -70,6 +71,36 @@ compare or delete it. The files are private to your user
 (`~/.local/share/asus-control-center/diagnostics`, 0700/0600) and are never
 uploaded.
 
+## Testing
+
+**Scans → Testing** lists every automated check in the registry, grouped by
+category. A row can be run on its own, a category has one button for all of
+its checks, and **Run all tests** runs the whole catalogue with a progress
+bar and results arriving row by row.
+
+- Five outcomes: **Passed**, **Warning**, **Failed**, **Not Tested** and
+  **Skipped** (not part of the last run). Readings such as the USB devices or
+  the touchpad are shown as **Detected** and are never counted as passes.
+- Each row answers the same four questions as PC Health: what was checked,
+  what was detected, why it has this status, and what to do. The source file
+  or tool is shown underneath.
+- The last-run timestamp and the previous run's counts stay on screen for
+  comparison, and the last report can be copied in one click.
+- The screen and keyboard tests are interactive: they open a window and you
+  judge the result. They are labelled as user-judged and are never mixed into
+  the automated counts.
+- Nothing in the section writes to hardware.
+
+### Graphics mode
+
+The Graphics checks report the wiring as **Integrated**, **Dedicated**,
+**Hybrid** or **Unknown**. Three sources answer independently, in order of
+authority — the firmware MUX, supergfxctl, and the DRM connector that owns
+the internal panel — and a second one always cross-checks the first. A
+disagreement is reported as a conflict with both values, and a single answer
+is shown with its caveat. NVIDIA hardware being present, or its driver being
+loaded or unloaded, never decides the mode on its own.
+
 ## Screenshots
 
 | Light | Dark |
@@ -85,7 +116,7 @@ uploaded.
 | ![Diagnostics](docs/screenshots/light/diagnostics.png) | ![Diagnostics, dark](docs/screenshots/dark/diagnostics.png) |
 | ![Settings](docs/screenshots/light/settings.png) | ![Settings, dark](docs/screenshots/dark/settings.png) |
 
-Every image is rendered from the 1.2.9 sources with
+Every image is rendered from the 1.3.0 sources with
 `asus-control-center --screenshot <dir>`, on a headless display, so the
 documentation never shows an older interface.
 
@@ -132,8 +163,8 @@ The Flatpak manifest is [`flatpak/io.github.asuscontrolcenter.asuscraft.yml`](fl
 ### AppImage
 
 ```bash
-chmod +x ASUSCraft-1.2.9-x86_64.AppImage
-./ASUSCraft-1.2.9-x86_64.AppImage
+chmod +x ASUSCraft-1.3.0-x86_64.AppImage
+./ASUSCraft-1.3.0-x86_64.AppImage
 ```
 
 The AppImage contains the app and its data, but uses your distribution's GTK 4 / libadwaita. Hardware writes still need the whitelist helper and polkit policy, which the RPM/DEB install (or `./install.sh`).
@@ -272,7 +303,7 @@ Reports from more laptops are the most useful contribution. Please open a [compa
 ### Making a release
 
 1. Bump the version in `Makefile`, `packaging/rpm/asus-control-center.spec` and `packaging/rpm/asuscraft-agent.spec` (with a `%changelog` entry in each), `debian/changelog` and the `<releases>` list in `data/io.github.asuscontrolcenter.AsusControlCenter.metainfo.xml`. `flatpak/verify-versions.sh` checks that they all agree.
-2. Commit, then tag and push: `git tag v1.2.9 && git push origin refactor/2.0 v1.2.9`.
+2. Commit, then tag and push: `git tag v1.3.0 && git push origin refactor/2.0 v1.3.0`.
 3. GitHub Actions builds the Fedora, EL 10 and Ubuntu packages and attaches them, with checksums, to the release for that tag.
 
 ## Credits and license

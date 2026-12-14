@@ -25,6 +25,7 @@
 #include "specs.h"
 #include "theme.h"
 #include "mcui.h"
+#include "window.h"
 #include "../i18n/i18n.h"
 #include "../probe/battery.h"
 #include "../probe/desktop.h"
@@ -50,7 +51,7 @@
 #include <sys/utsname.h>
 
 #ifndef ACC_VERSION
-#define ACC_VERSION "1.2.9"
+#define ACC_VERSION "1.3.0"
 #endif
 
 #define POLKIT_ACTION \
@@ -1253,7 +1254,9 @@ acc_scans_page (AccUI *u)
   GtkWidget *stack = gtk_stack_new ();
   s_stack = GTK_STACK (stack);
   gtk_stack_set_transition_type (GTK_STACK (stack),
-                                 GTK_STACK_TRANSITION_TYPE_CROSSFADE);
+                                 acc_ui_screenshot_mode ()
+                                 ? GTK_STACK_TRANSITION_TYPE_NONE
+                                 : GTK_STACK_TRANSITION_TYPE_CROSSFADE);
   gtk_stack_set_transition_duration (GTK_STACK (stack), 160);
   gtk_widget_set_vexpand (stack, TRUE);
   gtk_box_append (GTK_BOX (root), stack);
@@ -1335,7 +1338,8 @@ acc_scans_page (AccUI *u)
   GtkToggleButton *g = NULL;
   s_tabs[0] = mk_tab (bar, NULL, ACC_T_NAV_SCANS, s_tab_pages[0], TRUE);
   g = GTK_TOGGLE_BUTTON (s_tabs[0]);
-  s_tabs[1] = mk_tab (bar, g, ACC_T_NAV_DIAG, s_tab_pages[1], FALSE);
+  /* the second tab is the Testing section, not the old diagnostic list */
+  s_tabs[1] = mk_tab (bar, g, ACC_T_TEST_TITLE, s_tab_pages[1], FALSE);
 
   (void) u;
   return root;

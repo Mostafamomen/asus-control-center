@@ -869,6 +869,161 @@ unit_checks (void)
           && acc_diag_classify_battery_health (50) == ACC_DIAG_PROBLEM,
           "battery health maps to four states honestly");
 
+  g_print ("the diagnostics registry and the remaining classifiers\n");
+  {
+    GHashTable *ids = g_hash_table_new (g_str_hash, g_str_equal);
+    gboolean unique = TRUE, named = TRUE, valid = TRUE;
+    guint checks = 0;
+    for (guint i = 0; i < acc_diag_def_count (); i++)
+      {
+        const AccDiagDef *d = acc_diag_def_at (i);
+        if (!d->id || !*d->id || g_hash_table_contains (ids, d->id))
+          unique = FALSE;
+        else
+          g_hash_table_add (ids, (gpointer) d->id);
+        if (!d->title || !*d->title)
+          named = FALSE;
+        if (d->kind == ACC_DIAG_CHECK)
+          {
+            checks++;
+            if (d->scope == 0)
+              named = FALSE;
+          }
+        if (d->category < 0 || d->category >= ACC_DIAG_CAT_COUNT
+            || acc_diag_def_find (d->id) != d)
+          valid = FALSE;
+      }
+    expect (acc_diag_def_count () > 0 && unique,
+            "every registered test has a unique id");
+    expect (named, "every check has a title and can be selected by scope");
+    expect (valid, "every test has a valid category and is found by its id");
+    expect (acc_diag_scope_check_count (ACC_DIAG_ALL) == checks,
+            "the all-scope count is the number of registered checks");
+    expect (acc_diag_scope_total_count (ACC_DIAG_ALL) >= checks,
+            "the total also counts the readings the registry reports");
+    expect (acc_diag_def_find ("does.not.exist") == NULL,
+            "an unknown test id is not found");
+    g_hash_table_destroy (ids);
+
+    guint with_scope = 0;
+    for (int c = 0; c < ACC_DIAG_CAT_COUNT; c++)
+      if (acc_diag_scope_for_category ((AccDiagCategory) c) != 0)
+        with_scope++;
+    expect (with_scope == ACC_DIAG_CAT_COUNT,
+            "every category has its own scope bit");
+    expect (acc_diag_scope_for_category ((AccDiagCategory) 99) == 0,
+            "an invalid category has no scope");
+
+    expect (acc_diag_status_id (ACC_DIAG_NOT_TESTED) != NULL
+            && g_strcmp0 (acc_diag_status_id (ACC_DIAG_PROBLEM), "problem") == 0
+            && g_strcmp0 (acc_diag_kind_id (ACC_DIAG_FACT), "fact") == 0
+            && acc_diag_category_label (ACC_DIAG_CAT_COOLING) != NULL,
+            "status, kind and category names are all defined");
+  }
+
+  expect (acc_diag_classify_memory_used (-1) == ACC_DIAG_NOT_TESTED
+          && acc_diag_classify_memory_used (50) == ACC_DIAG_HEALTHY
+          && acc_diag_classify_memory_used (90) == ACC_DIAG_ATTENTION
+          && acc_diag_classify_memory_used (99) == ACC_DIAG_PROBLEM,
+          "memory use maps to all four states");
+  expect (acc_diag_classify_cycles (-1) == ACC_DIAG_NOT_TESTED
+          && acc_diag_classify_cycles (100) == ACC_DIAG_HEALTHY
+          && acc_diag_classify_cycles (600) == ACC_DIAG_ATTENTION
+          && acc_diag_classify_cycles (900) == ACC_DIAG_ATTENTION,
+          "battery cycles are wear, and are never reported as a fault");
+  expect (acc_diag_classify_fan (FALSE, 0, 90) == ACC_DIAG_NOT_TESTED,
+          "an unreadable fan is not tested, not healthy");
+  expect (acc_diag_classify_fan (TRUE, 0, 40) == ACC_DIAG_HEALTHY,
+          "0 RPM at idle is normal and needs nothing");
+  expect (acc_diag_classify_fan (TRUE, 0, 90) == ACC_DIAG_ATTENTION,
+          "0 RPM while the CPU is hot needs attention");
+
+  {
+    const guint8 on[5]  = { 6, 0, 0, 0, 1 };
+    const guint8 off[5] = { 6, 0, 0, 0, 0 };
+    const guint8 cut[3] = { 6, 0, 0 };
+    expect (acc_diag_decode_secure_boot (on, 5) == 1
+            && acc_diag_decode_secure_boot (off, 5) == 0,
+            "Secure Boot decodes enabled and disabled");
+    expect (acc_diag_decode_secure_boot (cut, 3) == -1
+            && acc_diag_decode_secure_boot (NULL, 0) == -1,
+            "a short or missing EFI variable is unreadable, not disabled");
+
+    gchar *t = NULL;
+    expect (acc_diag_classify_taint (-1, TRUE, &t) == ACC_DIAG_NOT_TESTED
+            && t && *t, "an unreadable taint state is not tested");
+    g_free (t); t = NULL;
+    expect (acc_diag_classify_taint (0, TRUE, &t) == ACC_DIAG_HEALTHY,
+            "a clean kernel is healthy");
+    g_free (t); t = NULL;
+    expect (acc_diag_classify_taint (1 << 0, TRUE, &t) == ACC_DIAG_HEALTHY,
+            "a proprietary driver alone is expected, not a problem");
+    g_free (t); t = NULL;
+    expect (acc_diag_classify_taint ((1 << 13) | (1 << 0), TRUE, &t)
+            == ACC_DIAG_PROBLEM,
+            "an unsigned module with Secure Boot on is a problem");
+    g_free (t); t = NULL;
+    expect (acc_diag_classify_taint (1 << 13, FALSE, &t)
+            == ACC_DIAG_ATTENTION,
+            "an unsigned module without Secure Boot needs attention");
+    g_free (t); t = NULL;
+    expect (acc_diag_classify_taint (1 << 7, FALSE, &t)
+            == ACC_DIAG_ATTENTION,
+            "a kernel oops is never reported as healthy");
+    g_free (t);
+  }
+
+  {
+    AccSmartInfo si;
+    const gchar *garbage = "this is not smartctl output";
+    const gchar *denied =
+      "{\"smart_status\":{\"passed\":true},"
+       "\"messages\":[{\"string\":\"Permission denied\"}]}";
+    const gchar *nvme =
+      "{\"smart_status\":{\"passed\":true},"
+       "\"nvme_smart_health_information_log\":{"
+       "\"critical_warning\":0,\"temperature\":310,"
+       "\"available_spare\":100,\"percentage_used\":4,"
+       "\"media_errors\":0}}";
+    expect (!acc_diag_smart_parse (garbage, &si),
+            "text that is not smartctl output is not a drive verdict");
+    expect (!acc_diag_smart_parse (denied, &si),
+            "a permission failure is not a failing drive");
+    expect (!acc_diag_smart_parse ("", &si)
+            && !acc_diag_smart_parse (NULL, &si),
+            "empty SMART output is not tested");
+    expect (acc_diag_smart_parse (nvme, &si) && si.passed
+            && si.temperature_c > 36.0 && si.temperature_c < 38.0
+            && si.percentage_used == 4,
+            "a healthy NVMe log is parsed, with Kelvin converted");
+
+    gchar *obs = NULL, *why = NULL;
+    expect (acc_diag_classify_smart (&si, &obs, &why) == ACC_DIAG_HEALTHY
+            && obs && strstr (obs, "SMART passed")
+            && why && *why,
+            "a passed drive is healthy and says what was measured");
+    g_free (obs); g_free (why);
+
+    si.passed = FALSE;
+    obs = why = NULL;
+    expect (acc_diag_classify_smart (&si, &obs, &why) == ACC_DIAG_PROBLEM
+            && why && strstr (why, "self-assessment"),
+            "a drive that fails its own test is a problem, with the reason");
+    g_free (obs); g_free (why);
+
+    obs = why = NULL;
+    expect (acc_diag_classify_smart (NULL, &obs, &why) == ACC_DIAG_NOT_TESTED
+            && why && *why,
+            "no SMART data yields a reason, never a verdict");
+    g_free (obs); g_free (why);
+
+    si.percentage_used = 97;
+    obs = why = NULL;
+    expect (acc_diag_classify_smart (&si, &obs, &why) == ACC_DIAG_PROBLEM,
+            "used-up flash endurance is a problem");
+    g_free (obs); g_free (why);
+  }
+
   g_print ("the diagnostics report, PDF and history\n");
   {
     gchar *dir = g_dir_make_tmp ("acc-diag-XXXXXX", NULL);
@@ -952,6 +1107,56 @@ unit_checks (void)
     expect (list3->len == 1, "the deleted entry is gone");
     acc_diag_history_free_list (list3);
 
+    expect (acc_diag_count_kind (rep, ACC_DIAG_NOT_TESTED, ACC_DIAG_CHECK) == 1,
+            "a 1.2.9 history row without a kind loads as a check");
+
+    {
+      /* A reading must stay a reading after a reload: the saved file
+       * carries the kind, so it never comes back as a passing check. */
+      AccDiagReport *rr = g_new0 (AccDiagReport, 1);
+      rr->results = g_ptr_array_new_with_free_func (
+        (GDestroyNotify) acc_diag_result_free);
+      rr->stamp = g_strdup ("2099-01-02 00:00:00");
+      rr->id = g_strdup ("20990102-000000");
+
+      AccDiagResult *chk = g_new0 (AccDiagResult, 1);
+      chk->id = g_strdup ("test.check");
+      chk->title = g_strdup ("A judged check");
+      chk->kind = ACC_DIAG_CHECK;
+      chk->status = ACC_DIAG_HEALTHY;
+      chk->observed = g_strdup ("measured");
+      chk->why = g_strdup ("within range");
+      chk->detail = g_strdup ("/proc/test");
+      chk->action = g_strdup ("");
+      g_ptr_array_add (rr->results, chk);
+
+      AccDiagResult *fact = g_new0 (AccDiagResult, 1);
+      fact->id = g_strdup ("test.reading");
+      fact->title = g_strdup ("A reading");
+      fact->kind = ACC_DIAG_FACT;
+      fact->status = ACC_DIAG_HEALTHY;
+      fact->observed = g_strdup ("detected");
+      fact->why = g_strdup ("");
+      fact->detail = g_strdup ("/proc/test");
+      fact->action = g_strdup ("");
+      g_ptr_array_add (rr->results, fact);
+
+      gchar *rid = NULL;
+      expect (acc_diag_history_save (rr, &rid, &err),
+              "a report with a reading is saved");
+      AccDiagReport *back = rid ? acc_diag_history_load (rid) : NULL;
+      expect (back && acc_diag_count (back, ACC_DIAG_HEALTHY) == 1,
+              "the reloaded report counts only the judged check");
+      expect (back
+              && acc_diag_count_kind (back, ACC_DIAG_HEALTHY, ACC_DIAG_FACT) == 1,
+              "the reading comes back as a reading, not as a pass");
+      expect (back && acc_diag_count_all (back, ACC_DIAG_HEALTHY) == 2,
+              "the all-kind count still sees both results");
+      acc_diag_report_free (back);
+      g_free (rid);
+      acc_diag_report_free (rr);
+    }
+
     acc_diag_report_free (rep);
     acc_diag_history_set_dir (NULL);
     g_free (saved);
@@ -961,6 +1166,131 @@ unit_checks (void)
     g_rmdir (dir);
     g_free (hpath);
     g_free (dir);
+  }
+
+  g_print ("the graphics-mode verdict from mocked hardware\n");
+  {
+    AccGpuProbe p;
+    AccGpuVerdict v;
+
+    v = acc_gpu_classify (NULL);
+    expect (v.mode == ACC_GPU_MODE_UNKNOWN && !v.confident,
+            "no probe data is Unknown");
+
+    memset (&p, 0, sizeof p);
+    p.mux = p.edp = -1;
+    v = acc_gpu_classify (&p);
+    expect (v.mode == ACC_GPU_MODE_UNKNOWN && !v.confident
+            && strstr (v.evidence, "No display controller"),
+            "a machine with no display controller is Unknown, with the reason");
+
+    /* the panel cannot be anywhere else when there is one GPU */
+    memset (&p, 0, sizeof p);
+    p.mux = p.edp = -1;
+    p.intel_present = p.intel_bound = TRUE;
+    g_strlcpy (p.intel_name, "Mock Intel Graphics", sizeof p.intel_name);
+    v = acc_gpu_classify (&p);
+    expect (v.mode == ACC_GPU_MODE_IGPU && v.confident && !v.conflict,
+            "an integrated-only machine is Integrated");
+
+    memset (&p, 0, sizeof p);
+    p.mux = p.edp = -1;
+    p.nvidia_present = p.nvidia_bound = TRUE;
+    g_strlcpy (p.nvidia_name, "Mock NVIDIA GPU", sizeof p.nvidia_name);
+    v = acc_gpu_classify (&p);
+    expect (v.mode == ACC_GPU_MODE_DGPU && v.confident && !v.conflict,
+            "a discrete-only machine is Dedicated");
+
+    /* NVIDIA hardware with no driver, no MUX, no daemon and no connector
+     * answer proves nothing about the wiring: this must stay Unknown. */
+    memset (&p, 0, sizeof p);
+    p.mux = p.edp = -1;
+    p.intel_present = p.intel_bound = TRUE;
+    p.nvidia_present = TRUE;
+    v = acc_gpu_classify (&p);
+    expect (v.mode == ACC_GPU_MODE_UNKNOWN && !v.confident,
+            "an idle NVIDIA GPU never makes the mode Dedicated");
+    expect (strstr (v.evidence, "neither the firmware MUX") != NULL,
+            "the Unknown verdict says which sources were silent");
+    expect (strstr (v.note, "supergfxd is not running") != NULL,
+            "a stopped daemon is named as a reason, not hidden");
+
+    /* the normal hybrid laptop: all three sources agree */
+    memset (&p, 0, sizeof p);
+    p.intel_present = p.intel_bound = TRUE;
+    p.nvidia_present = p.nvidia_bound = TRUE;
+    p.mux = 1;
+    p.edp = 0;
+    p.supergfxd_running = TRUE;
+    g_strlcpy (p.sgfx_mode, "Hybrid", sizeof p.sgfx_mode);
+    v = acc_gpu_classify (&p);
+    expect (v.mode == ACC_GPU_MODE_HYBRID && v.confident && !v.conflict,
+            "a hybrid machine is Hybrid and confident");
+    expect (strstr (v.evidence, "firmware MUX")
+            && strstr (v.evidence, "confirmed by supergfxctl")
+            && strstr (v.evidence, "confirmed by the DRM connector"),
+            "the evidence names every source that agreed");
+
+    /* the firmware moved the panel to the discrete GPU */
+    memset (&p, 0, sizeof p);
+    p.intel_present = p.intel_bound = TRUE;
+    p.nvidia_present = p.nvidia_bound = TRUE;
+    p.mux = 0;
+    p.edp = 1;
+    p.supergfxd_running = TRUE;
+    g_strlcpy (p.sgfx_mode, "AsusMuxDgpu", sizeof p.sgfx_mode);
+    v = acc_gpu_classify (&p);
+    expect (v.mode == ACC_GPU_MODE_DGPU && v.confident && !v.conflict,
+            "the MUX on the discrete GPU is Dedicated, confirmed");
+
+    /* the daemon alone is cached state: it is reported with a caveat */
+    memset (&p, 0, sizeof p);
+    p.mux = p.edp = -1;
+    p.intel_present = p.intel_bound = TRUE;
+    p.nvidia_present = p.nvidia_bound = TRUE;
+    p.supergfxd_running = TRUE;
+    g_strlcpy (p.sgfx_mode, "Hybrid", sizeof p.sgfx_mode);
+    v = acc_gpu_classify (&p);
+    expect (v.mode == ACC_GPU_MODE_HYBRID && !v.confident,
+            "one source alone is reported without confidence");
+    expect (strstr (v.note, "Only one source answered") != NULL,
+            "the lone-source caveat is stated, not silent");
+
+    /* the sources disagree: the firmware is primary, the conflict is kept */
+    memset (&p, 0, sizeof p);
+    p.intel_present = p.intel_bound = TRUE;
+    p.nvidia_present = p.nvidia_bound = TRUE;
+    p.mux = 1;
+    p.edp = -1;
+    p.supergfxd_running = TRUE;
+    g_strlcpy (p.sgfx_mode, "Integrated", sizeof p.sgfx_mode);
+    v = acc_gpu_classify (&p);
+    expect (v.mode == ACC_GPU_MODE_HYBRID && v.conflict && !v.confident,
+            "a disagreement between sources is flagged, not smoothed over");
+    expect (strstr (v.note, "supergfxctl reports Integrated") != NULL,
+            "the disagreeing source and its value are both named");
+
+    /* a daemon that claims Hybrid on an Intel-only machine is degraded */
+    memset (&p, 0, sizeof p);
+    p.mux = p.edp = -1;
+    p.intel_present = p.intel_bound = TRUE;
+    p.supergfxd_running = TRUE;
+    g_strlcpy (p.sgfx_mode, "Hybrid", sizeof p.sgfx_mode);
+    v = acc_gpu_classify (&p);
+    expect (v.mode == ACC_GPU_MODE_IGPU,
+            "a Hybrid claim with no NVIDIA GPU degrades to Integrated");
+
+    g_strlcpy (p.sgfx_mode, "AsusMuxDgpu", sizeof p.sgfx_mode);
+    v = acc_gpu_classify (&p);
+    expect (v.mode == ACC_GPU_MODE_IGPU
+            && strstr (v.evidence, "Only an integrated"),
+            "a Dedicated claim with no NVIDIA GPU is not trusted");
+
+    expect (g_strcmp0 (acc_gpu_mode_id (ACC_GPU_MODE_HYBRID), "hybrid") == 0
+            && g_strcmp0 (acc_gpu_mode_id ((AccGpuMode) 99), "unknown") == 0
+            && strstr (acc_gpu_mode_label (ACC_GPU_MODE_IGPU), "Integrated")
+            && strstr (acc_gpu_mode_label (ACC_GPU_MODE_DGPU), "Dedicated"),
+            "each graphics mode has a stable id and a plain-language label");
   }
 
   g_print ("the display output summary\n");

@@ -16,5 +16,10 @@ void       acc_health_teardown (void);
  * hardware. Used by the PC Health buttons and by the Scans shortcuts. */
 void       acc_health_run_scope (guint scope);
 
+/* The first time the page is opened, run the quick scope once so the
+ * dashboard is not a page of zeros. It does nothing if a report (a saved
+ * scan) is already shown or a scan is running. */
+void       acc_health_on_show  (void);
+
 G_END_DECLS
 #endif

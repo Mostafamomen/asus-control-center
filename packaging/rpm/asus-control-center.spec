@@ -1,5 +1,5 @@
 Name:           asus-control-center
-Version:        1.2.9
+Version:        1.3.0
 Release:        1%{?dist}
 Summary:        Battery, performance, GPU and display controls for ASUS laptops
 
@@ -61,6 +61,22 @@ appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/io.github.asusco
 %{_datadir}/asus-control-center/
 
 %changelog
+* Mon Dec 14 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.3.0-1
+- Every PC Health diagnostic audited and rewritten around one registry:
+  each test now answers what was checked, what was detected, why it has
+  this status and what the user can do.
+- Graphics mode detection for integrated, dedicated, hybrid and unknown
+  wiring, cross-checked between the firmware MUX, supergfxctl and the DRM
+  connector. The presence of an NVIDIA GPU never implies the dedicated
+  mode, and a disagreement between sources is reported.
+- The Testing section is rebuilt from the same registry: run one test, a
+  whole category, or everything, with progress, five outcome counts
+  (passed, warning, failed, not tested, skipped), timestamps and the
+  previous result kept for comparison.
+- Interactive screen and keyboard tests are kept separate and labelled as
+  user-judged, and nothing in the section writes to hardware.
+- New mocked-hardware unit tests for the diagnostics and the graphics
+  verdict, so CI needs no ASUS machine.
 * Sun Dec 13 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.9-1
 - PC Health dashboard: system, CPU, GPU, storage, battery, cooling,
   display and security checks with four honest states (Healthy,

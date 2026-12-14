@@ -111,9 +111,11 @@ acc_diag_history_save (const AccDiagReport *r, gchar **saved_id, gchar **err)
       gchar *obs = clean (x->observed);
       gchar *det = clean (x->detail);
       gchar *act = clean (x->action);
-      g_string_append_printf (s, "R\t%s\t%d\t%d\t%s\t%s\t%s\t%s\n",
-                              id, (int) x->category, (int) x->status,
-                              title, obs, det, act);
+      /* the kind is part of the result: without it a reloaded reading
+       * would come back as a judged check and inflate the healthy count */
+      g_string_append_printf (s, "R\t%s\t%d\t%d\t%d\t%s\t%s\t%s\t%s\n",
+                              id, (int) x->category, (int) x->kind,
+                              (int) x->status, title, obs, det, act);
       g_free (id); g_free (title); g_free (obs); g_free (det); g_free (act);
     }
 
@@ -233,14 +235,24 @@ parse_file (const gchar *path)
         }
       else if (g_strcmp0 (f[0], "R") == 0 && f[1] && f[4])
         {
+          /* Two layouts: 1.2.9 wrote id/category/status/title/...
+           * (no kind); 1.3.0 writes id/category/kind/status/title/... so a
+           * reading stays a reading after a reload. */
+          guint nf = 0;
+          while (f[nf])
+            nf++;
+          gboolean with_kind = nf >= 9;
           AccDiagResult *r = g_new0 (AccDiagResult, 1);
           r->id = g_strdup (f[1]);
           r->category = (AccDiagCategory) g_ascii_strtoll (f[2], NULL, 10);
-          r->status = (AccDiagStatus) g_ascii_strtoll (f[3], NULL, 10);
-          r->title = g_strdup (f[4]);
-          r->observed = g_strdup (f[5] ? f[5] : "");
-          r->detail = g_strdup (f[6] ? f[6] : "");
-          r->action = g_strdup (f[7] ? f[7] : "");
+          r->kind = with_kind ? (AccDiagKind) g_ascii_strtoll (f[3], NULL, 10)
+                              : ACC_DIAG_CHECK;
+          r->status = (AccDiagStatus)
+            g_ascii_strtoll (f[with_kind ? 4 : 3], NULL, 10);
+          r->title = g_strdup (f[with_kind ? 5 : 4]);
+          r->observed = g_strdup (f[with_kind ? 6 : 5] ? f[with_kind ? 6 : 5] : "");
+          r->detail = g_strdup (f[with_kind ? 7 : 6] ? f[with_kind ? 7 : 6] : "");
+          r->action = g_strdup (f[with_kind ? 8 : 7] ? f[with_kind ? 8 : 7] : "");
           g_ptr_array_add (p->results, r);
         }
       g_strfreev (f);

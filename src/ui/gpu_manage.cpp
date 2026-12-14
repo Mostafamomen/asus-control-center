@@ -16,6 +16,7 @@
 #include "../i18n/i18n.h"
 #include "../control/gfx.h"
 #include "../probe/gpu.h"
+#include "../probe/gpudev.h"
 
 #include <adwaita.h>
 #include <stdarg.h>
@@ -23,6 +24,7 @@
 /* --------------------------------------------------------------- state -- */
 
 static GtkWidget *gm_backend, *gm_mode, *gm_modes, *gm_vendor, *gm_status;
+static GtkWidget *gm_wiring, *gm_wiring_note;
 static GtkWidget *gm_pending, *gm_driver, *gm_power, *gm_switcheroo;
 static GtkWidget *gm_switch, *gm_hint, *gm_spin;
 static gboolean s_busy = FALSE;
@@ -228,6 +230,37 @@ acc_gpu_manage_refresh (void)
   else
     set (gm_driver, "%s", "not loaded");
 
+  /* How the machine is actually wired, cross-checked from the firmware
+   * MUX, supergfxctl and the DRM connector, and how a change takes
+   * effect. The daemon's own "mode" string alone is not enough. */
+  {
+    AccGpuProbe probe;
+    acc_gpu_probe (&probe);
+    AccGpuVerdict v = acc_gpu_classify (&probe);
+    gchar *w = g_strdup_printf ("%s%s", acc_gpu_mode_label (v.mode),
+                                v.confident ? "" : " (unconfirmed)");
+    set (gm_wiring, "%s", w);
+    g_free (w);
+    if (gm_wiring_note)
+      {
+        gchar *n = g_strdup_printf ("%s%s%s",
+                                    v.evidence[0] ? v.evidence : "",
+                                    v.conflict ? ". " : "",
+                                    v.conflict
+                                    ? "The sources disagree; check the wiring "
+                                      "in the firmware and with supergfxctl -g."
+                                    : "");
+        if (v.note[0])
+          {
+            gchar *t = g_strdup_printf ("%s %s", n[0] ? n : "", v.note);
+            g_free (n);
+            n = t;
+          }
+        gtk_label_set_text (GTK_LABEL (gm_wiring_note), n);
+        g_free (n);
+      }
+  }
+
   AccGfxState gs;
   acc_gfx_state (&gs);
   set (gm_power, "%s",
@@ -274,6 +307,12 @@ acc_gpu_manage_card (void)
   gtk_box_append (GTK_BOX (c),
                   mc_row (acc_tr (ACC_T_GPU_MODE), &gm_mode));
   gtk_box_append (GTK_BOX (c),
+                  mc_row (acc_tr (ACC_T_GPU_WIRING), &gm_wiring));
+  gm_wiring_note = mc_label ("", "foot", 0);
+  gtk_label_set_wrap (GTK_LABEL (gm_wiring_note), TRUE);
+  gtk_label_set_xalign (GTK_LABEL (gm_wiring_note), 0.0);
+  gtk_box_append (GTK_BOX (c), gm_wiring_note);
+  gtk_box_append (GTK_BOX (c),
                   mc_row (acc_tr (ACC_T_GPU_MODES), &gm_modes));
   gtk_box_append (GTK_BOX (c),
                   mc_row (acc_tr (ACC_T_GPU_DRIVER), &gm_driver));
@@ -307,6 +346,19 @@ acc_gpu_manage_card (void)
   gtk_label_set_wrap (GTK_LABEL (note), TRUE);
   gtk_box_append (GTK_BOX (c), note);
 
+  /* When a change takes effect is asked about more than anything else. */
+  GtkWidget *when = mc_label (acc_tr (ACC_T_GPU_APPLIES), "foot", 0);
+  gtk_label_set_wrap (GTK_LABEL (when), TRUE);
+  gtk_box_append (GTK_BOX (c), when);
+  gchar *sgfx = g_find_program_in_path ("supergfxctl");
+  if (sgfx)
+    {
+      g_free (sgfx);
+      GtkWidget *lo = mc_label (acc_tr (ACC_T_GPU_NEEDS_LOGOUT), "foot", 0);
+      gtk_label_set_wrap (GTK_LABEL (lo), TRUE);
+      gtk_box_append (GTK_BOX (c), lo);
+    }
+
   acc_gpu_manage_refresh ();
   return c;
 }
@@ -315,6 +367,7 @@ void
 acc_gpu_manage_teardown (void)
 {
   gm_backend = gm_mode = gm_modes = gm_vendor = gm_status = NULL;
+  gm_wiring = gm_wiring_note = NULL;
   gm_pending = gm_driver = gm_power = gm_switcheroo = NULL;
   gm_switch = gm_hint = gm_spin = NULL;
   s_busy = FALSE;

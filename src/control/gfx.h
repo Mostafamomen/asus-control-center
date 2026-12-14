@@ -87,5 +87,57 @@ gboolean acc_gpu_mode_supported (const gchar *supported, const gchar *mode);
  * Returns FALSE and sets *err when the tool refuses or is missing. */
 gboolean acc_gpu_set_mode (const gchar *mode, gchar **err);
 
+/* ---- the graphics-mode verdict ----------------------------------------
+ * The four user-facing configurations. They describe how the machine is
+ * wired, never which GPU happens to render one application:
+ *   Integrated  the internal panel is driven by the integrated GPU and no
+ *               discrete GPU is present or in use
+ *   Dedicated   the internal panel is wired to the discrete GPU
+ *   Hybrid      both GPUs are present and the panel is driven by the
+ *               integrated one, so the discrete GPU sleeps when idle
+ *   Unknown     the sources available do not prove any of the above
+ *
+ * The evidence comes from, in order of authority: the firmware display
+ * MUX, the supergfxctl daemon, and the DRM connector that owns eDP. A
+ * second source is used to cross-check the first; a disagreement is
+ * reported, never hidden. The presence of NVIDIA hardware alone never
+ * makes the mode Dedicated. */
+typedef enum
+{
+  ACC_GPU_MODE_UNKNOWN = 0,
+  ACC_GPU_MODE_IGPU,
+  ACC_GPU_MODE_DGPU,
+  ACC_GPU_MODE_HYBRID
+} AccGpuMode;
+
+typedef struct
+{
+  gboolean intel_present, intel_bound;
+  gboolean nvidia_present, nvidia_bound, nvidia_module;
+  gchar    intel_name[96], nvidia_name[96];
+  gchar    intel_driver[32], nvidia_driver[32];
+  gchar    intel_pci[16], nvidia_pci[16];  /* "8086:7D51"                */
+  gint     mux;            /* -1 unknown, 0 panel on dGPU, 1 panel on iGPU */
+  gchar    sgfx_mode[32];  /* supergfxctl -g, "" when unavailable        */
+  gint     edp;            /* -1 unknown, 0 Intel, 1 NVIDIA, 2 other     */
+  gboolean supergfxd_running;
+} AccGpuProbe;
+
+typedef struct
+{
+  AccGpuMode mode;
+  gboolean   confident;   /* at least two sources agreed, or one is authoritative */
+  gboolean   conflict;    /* the sources that answered disagree                  */
+  gchar      evidence[256];
+  gchar      note[256];
+} AccGpuVerdict;
+
+/* Read-only snapshot of the wiring evidence. No hardware is changed. */
+void          acc_gpu_probe   (AccGpuProbe *out);
+/* Pure: classify a snapshot. Unit-tested with mocked hardware. */
+AccGpuVerdict acc_gpu_classify (const AccGpuProbe *p);
+const gchar  *acc_gpu_mode_label (AccGpuMode m);
+const gchar  *acc_gpu_mode_id    (AccGpuMode m);
+
 G_END_DECLS
 #endif

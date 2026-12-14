@@ -1,6 +1,40 @@
 # Changelog
 
-The complete history since 1.2.5 is the 1.2.9, 1.2.8 and 1.2.7 entries below.
+The complete history since 1.2.5 is the 1.3.0, 1.2.9, 1.2.8 and 1.2.7 entries
+below.
+
+## 1.3.0 (2026-12-14)
+
+- **Every PC Health diagnostic audited.** The engine is now one registry of
+  49 collectors across eight categories, each answering what was checked,
+  what was detected, why it has its status and what the user can do. A check
+  that cannot read anything is Not Tested with the reason, never Healthy.
+- **Readings are facts, not passes.** USB devices, the touchpad and similar
+  readable values are reported as "Detected" and are excluded from the four
+  status counts, so a readable string can no longer look like a passing test.
+- **Honest graphics-mode detection** (`acc_gpu_probe`/`acc_gpu_classify`):
+  Integrated, Dedicated, Hybrid or Unknown, from the firmware MUX,
+  supergfxctl and the DRM connector that owns eDP, cross-checked with the
+  evidence spelled out. The presence of an NVIDIA GPU never implies
+  Dedicated, a disagreement is reported as a conflict, a lone source is
+  reported with its caveat, and Intel and NVIDIA are detected independently.
+- **Testing section rebuilt** on the same registry, replacing the ad-hoc
+  checks and the duplicated PC Health worker: run one test, one category or
+  everything, with a progress bar, five outcome counts (passed, warning,
+  failed, not tested, skipped), the last-run timestamp, the previous result
+  and a copyable report. Interactive screen/keyboard tests stay separate and
+  user-judged. Nothing there writes to hardware.
+- **GPU management card** shows the detected wiring with its evidence and
+  explains when a change takes effect (logout for supergfxctl, next power-on
+  for a queued MUX change).
+- **Mocked-hardware unit tests** for the diagnostics and the graphics
+  verdict: every status, missing and unreadable sources, invalid tool output,
+  Intel-only, NVIDIA-only, hybrid and no-GPU machines, a MUX/supergfxctl
+  disagreement, a missing driver and the report/history round trip. The test
+  suite needs no ASUS machine.
+- Smaller fixes: the touchpad fact no longer double-frees, the taint, fan,
+  cycle and SMART classifiers are unit-tested, and documentation screenshots
+  wait for the Testing run to finish.
 
 ## 1.2.9 (2026-12-13)
 

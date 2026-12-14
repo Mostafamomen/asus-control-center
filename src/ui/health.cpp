@@ -102,6 +102,8 @@ set_busy (gboolean on)
 
 /* -------------------------------------------------------------- render -- */
 
+static gboolean s_auto_ran = FALSE;
+
 static void
 render_summary (const AccDiagReport *r)
 {
@@ -502,6 +504,18 @@ acc_health_run_scope (guint scope)
   g_thread_unref (g_thread_new ("acc-health-scan", scan_thread, j));
 }
 
+/* The dashboard shows the machine as it is now: the first time the page is
+ * opened, run the quick scope once (read-only). A saved scan already on
+ * screen is left alone, and the user can re-run any scope at any time. */
+void
+acc_health_on_show (void)
+{
+  if (s_auto_ran || s_last || s_running || !h_results)
+    return;
+  s_auto_ran = TRUE;
+  acc_health_run_scope (ACC_DIAG_QUICK);
+}
+
 /* ----------------------------------------------------------- page build -- */
 
 static GtkWidget *
@@ -612,6 +626,10 @@ acc_health_page (AccUI *u)
   gtk_box_append (GTK_BOX (body), exp);
 
   gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroll), body);
+  /* The page root is a plain box: without this the scrolled area is given
+   * its natural height instead of the space that is left, and the cards
+   * collapse into a strip at the top of the page. */
+  gtk_widget_set_vexpand (scroll, TRUE);
   gtk_box_append (GTK_BOX (root), scroll);
 
   /* restore the newest saved scan without touching hardware */
@@ -625,6 +643,8 @@ acc_health_page (AccUI *u)
     }
   acc_diag_history_free_list (list);
   refresh_history ();
+
+  s_auto_ran = FALSE;
   return root;
 }
 

@@ -69,6 +69,17 @@
     <keyword>oled</keyword>
   </keywords>
   <releases>
+    <release version="1.3.0" date="2026-12-14">
+      <description>
+        <p>An audited diagnostics engine, honest graphics-mode detection and a rebuilt Testing section.</p>
+        <ul>
+          <li>Every PC Health check explains what was checked, what was detected, why it has its status and what to do</li>
+          <li>Integrated, Dedicated, Hybrid and Unknown graphics modes cross-checked between the firmware MUX, supergfxctl and the DRM connector</li>
+          <li>The Testing section runs one test, one category or everything, with progress, five outcome counts, timestamps and the previous result</li>
+          <li>Mocked-hardware unit tests: the test suite needs no ASUS machine</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.9" date="2026-12-13">
       <description>
         <p>PC Health, a diagnostics engine, PDF reports and multi-distribution packages.</p>

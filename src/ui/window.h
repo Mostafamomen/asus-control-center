@@ -26,6 +26,9 @@ void        acc_ui_nav_to (const gchar *page);   /* change stack page */
 void        acc_ui_set_start_page (const gchar *page); /* --page, applied after boot */
 void        acc_ui_set_screenshot_dir (const gchar *dir); /* --screenshot */
 gboolean    acc_ui_screenshot_failed (void);
+/* TRUE while --screenshot is rendering: pages skip their crossfade, which
+ * would otherwise need a live frame clock that a headless capture lacks. */
+gboolean    acc_ui_screenshot_mode (void);
 GtkWidget  *acc_ui_root (void);
 const gchar *acc_status_tr (const gchar *hw_status); /* Charging->شحن … */
 void        acc_ui_lang_toggle (void);               /* EN ع switch   */

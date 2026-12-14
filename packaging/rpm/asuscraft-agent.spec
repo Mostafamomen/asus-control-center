@@ -1,5 +1,5 @@
 Name:           asuscraft-agent
-Version:        1.2.9
+Version:        1.3.0
 Release:        1%{?dist}
 Summary:        The ASUSCraft host agent: lets a sandboxed ASUSCraft reach the hardware
 
@@ -60,6 +60,10 @@ make -C agent
 %{_datadir}/asuscraft-agent/
 
 %changelog
+* Mon Dec 14 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.3.0-1
+- The host agent for ASUSCraft 1.3.0, released together with the app.
+  No new verb and no widened permission: the command table and the
+  whitelist helper are unchanged.
 * Sun Dec 13 2026 Mostafa Momen <mostafamomen6521@gmail.com> - 1.2.9-1
 - The host agent for ASUSCraft 1.2.9, released together with the app.
 - The shared command table gained the read-only SMART data query and the

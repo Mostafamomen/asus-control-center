@@ -30,7 +30,7 @@
 
 /* set by the Makefile from VERSION */
 #ifndef ACC_VERSION
-#define ACC_VERSION "1.2.9"
+#define ACC_VERSION "1.3.0"
 #endif
 
 #define APP_ID "io.github.asuscontrolcenter.AsusControlCenter"
@@ -318,6 +318,12 @@ acc_ui_screenshot_failed (void)
   return s_shot_failed;
 }
 
+gboolean
+acc_ui_screenshot_mode (void)
+{
+  return s_shot_dir != NULL;
+}
+
 void
 acc_ui_set_start_page (const gchar *page)
 {
@@ -337,6 +343,8 @@ acc_ui_nav_to (const gchar *page)
     acc_scans_select (g_strcmp0 (page, "diagnosis") == 0
                       || g_strcmp0 (page, "systest") == 0
                       ? "diagnostics" : "overview");
+  if (g_strcmp0 (target, "health") == 0)
+    acc_health_on_show ();
   if (g_stack)
     gtk_stack_set_visible_child_name (GTK_STACK (g_stack), target);
   nav_select (target);
@@ -672,14 +680,24 @@ capture_pages (const gchar *dir)
       acc_ui_nav_to (shots[i].page);
       acc_ui_refresh ();
       gtk_widget_queue_draw (g_root);
-      pump_context (1200);
+      /* the GPU group spawns supergfxctl and the long pages allocate their
+       * scrolled child only on a later frame, so lay out, then lay out
+       * again before snapshotting */
+      pump_context (1500);
+      gtk_widget_queue_draw (g_root);
+      pump_context (1500);
+      /* PC Health and Testing start a read-only scan of their own: give
+       * them time to finish so the capture shows results, not progress */
+      if (g_strcmp0 (shots[i].page, "diagnosis") == 0
+          || g_strcmp0 (shots[i].page, "health") == 0)
+        pump_context (8000);
       gchar *path = g_strdup_printf ("%s/%s.png", dir, shots[i].name);
       /* the first page is captured while the window is still mapping:
        * one more frame is enough, and a retry costs nothing */
       if (!render_widget_png (g_root, path))
         {
           gtk_widget_queue_draw (g_root);
-          pump_context (1000);
+          pump_context (1500);
           if (!render_widget_png (g_root, path))
             {
               g_printerr ("screenshot %s failed\n", path);
@@ -906,8 +924,13 @@ acc_ui_boot (GtkApplication *app)
 
   GtkWidget *stack = gtk_stack_new ();
   g_stack = stack;
+  /* A crossfade is ticked by the frame clock. A headless capture has no
+   * compositor driving it, so the transition would stay frozen on the old
+   * page and the screenshot would show the wrong one. */
   gtk_stack_set_transition_type (GTK_STACK (stack),
-                                 GTK_STACK_TRANSITION_TYPE_CROSSFADE);
+                                 acc_ui_screenshot_mode ()
+                                 ? GTK_STACK_TRANSITION_TYPE_NONE
+                                 : GTK_STACK_TRANSITION_TYPE_CROSSFADE);
   gtk_widget_set_hexpand (stack, TRUE);
   /* pages sit on a raised panel with a rounded corner (MyASUS 4 frame) */
   gtk_widget_add_css_class (stack, "pagepanel");

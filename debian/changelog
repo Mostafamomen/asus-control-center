@@ -1,3 +1,23 @@
+asus-control-center (1.3.0) unstable; urgency=medium
+
+  * Every PC Health diagnostic audited and rewritten around one registry.
+    Each result now states what was checked, what was detected, why it has
+    that status and what the user can do; unsupported or unreadable checks
+    stay "Not Tested" and are never counted as healthy.
+  * Graphics mode detection for integrated, dedicated, hybrid and unknown
+    wiring, cross-checked between the firmware MUX, supergfxctl and the DRM
+    connector. An idle NVIDIA GPU never implies the dedicated mode, and a
+    disagreement between sources is shown rather than smoothed over.
+  * The Testing section is rebuilt from the same registry: a single test, a
+    whole category or everything, with progress, five outcome counts,
+    timestamps and the previous result kept for comparison.
+  * Interactive screen and keyboard tests stay separate, labelled as
+    user-judged; the section performs no hardware write.
+  * Mocked-hardware unit tests for the diagnostics and the graphics
+    verdict, so continuous integration needs no ASUS machine.
+
+ -- Mostafa Momen <mostafamomen6521@gmail.com>  Mon, 14 Dec 2026 09:00:00 +0000
+
 asus-control-center (1.2.9) unstable; urgency=medium
 
   * PC Health dashboard with a headless diagnostics engine: system, CPU,

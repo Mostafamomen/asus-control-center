@@ -303,6 +303,27 @@ static const gchar *const EN[] = {
   "reboot. Save your work first.",
   "Switch",
   "supergfxctl is not installed; the firmware MUX controls are still used.",
+  /* 1.3.0: Testing section */
+  "Tests",
+  "Run one test, one category or every test. Automated tests only read the "
+  "system; interactive tests are judged by you.",
+  "Run all tests", "Running tests…", "Run", "Run again",
+  "Run this category",
+  "Passed", "Failed", "Warning", "Not Tested", "Skipped", "Detected",
+  "No test has run yet.",
+  "Last run:", "Previous run:",
+  "The counts cover automated checks only. Readings are shown for context "
+  "and are never counted as passes.",
+  "Open PC Health",
+  "Interactive tests",
+  "These tests show a pattern or wait for key presses. You judge the result, "
+  "so it is never counted as an automated result.",
+  "Not run yet", "Source:", "Last report",
+  "System", "Processor", "Graphics", "Storage", "Battery", "Cooling",
+  "Display", "Security",
+  "Detected wiring",
+  "A queued change applies when you shut down and power on again.",
+  "A supergfxctl mode change needs a logout or a restart.",
 };
 
 static const gchar *const AR[] = {
@@ -602,6 +623,26 @@ static const gchar *const AR[] = {
   "احفظ عملك أولاً.",
   "تبديل",
   "supergfxctl غير مثبّت؛ تبقى عناصر تحكم MUX في البرنامج الثابت متاحة.",
+  /* 1.3.0: قسم الاختبارات */
+  "الاختبارات",
+  "شغّل اختبارًا واحدًا أو قسمًا كاملًا أو كل الاختبارات. الاختبارات الآلية "
+  "تقرأ النظام فقط، والتفاعلية تحكم عليها أنت.",
+  "تشغيل كل الاختبارات", "جارٍ تشغيل الاختبارات…", "تشغيل", "إعادة التشغيل",
+  "تشغيل هذا القسم",
+  "ناجح", "فاشل", "تحذير", "لم يُختبر", "متجاوز", "مكتشف",
+  "لم يُشغَّل أي اختبار بعد.",
+  "آخر تشغيل:", "التشغيل السابق:",
+  "الأعداد تشمل الاختبارات الآلية فقط. القراءات تُعرض للسياق ولا تُحسب نجاحًا.",
+  "فتح صحة الحاسوب",
+  "اختبارات تفاعلية",
+  "هذه الاختبارات تعرض نمطًا أو تنتظر ضغط مفاتيح. أنت تحكم على النتيجة، لذا "
+  "لا تُحسب ضمن النتائج الآلية.",
+  "لم يُشغَّل بعد", "المصدر:", "آخر تقرير",
+  "النظام", "المعالج", "الرسوميات", "التخزين", "البطارية", "التبريد",
+  "الشاشة", "الأمان",
+  "التوصيل المكتشف",
+  "التغيير المصفوف يُطبَّق عند إغلاق الحاسوب وتشغيله من جديد.",
+  "تغيير وضع supergfxctl يحتاج تسجيل خروج أو إعادة تشغيل.",
 };
 
 /* count mismatch guard: arrays must both be exactly ACC_T_COUNT long.
