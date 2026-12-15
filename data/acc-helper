@@ -44,15 +44,22 @@ file_writable() {
 }
 
 charge_limit_file() {
-  local d f
+  local d f fallback=
   d=$(bat_dir) || return 1
   for f in charge_control_end_threshold charge_stop_threshold; do
-    if [ -f "$d/$f" ] && file_writable "$d/$f"; then
+    [ -f "$d/$f" ] || continue
+    if file_writable "$d/$f"; then
       printf '%s\n' "$d/$f"
       return 0
     fi
+    # The owner-write bit is only a hint, not proof: root has
+    # CAP_DAC_OVERRIDE and the kernel (not the mode) decides whether the
+    # attribute has a store method. Keep the first existing file as a last
+    # resort; set_val() still proves the write by reading the value back.
+    [ -n "$fallback" ] || fallback="$d/$f"
   done
-  return 1
+  [ -n "$fallback" ] || return 1
+  printf '%s\n' "$fallback"
 }
 
 # Kernel >= 6.17 moved the writable ASUS settings to the asus-armoury

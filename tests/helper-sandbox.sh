@@ -96,14 +96,23 @@ expect_code "a missing battery is refused" 1 "$code"
 expect_contains "the missing battery reason is named" \
                 "no writable charge-limit file" "$root/err"
 
-# 4. a 0444 charge-limit attribute is not attempted
+# 4. a 0444 charge-limit attribute is still attempted: root may be able to
+#    write it (CAP_DAC_OVERRIDE, the kernel decides), so a rejected write is
+#    reported honestly instead of being claimed as success
 reset
 chmod 0444 "$THR"
 run_helper set-charge 80
-expect_code "a read-only charge limit is refused" 1 "$code"
-expect_contains "the read-only charge limit reason is named" \
-                "no writable charge-limit file" "$root/err"
-expect_value "the read-only charge limit is untouched" 100 "$THR"
+expect_code "a 0444 charge limit that rejects the write fails" 4 "$code"
+expect_contains "the rejected write names the file" \
+                "refused the write" "$root/err"
+expect_value "the rejected write is not reported as applied" 100 "$THR"
+
+# 4a. a 0644 attribute accepts the write and is verified by read-back
+#    (case 1 above) - repeated here with a value that changes the file
+reset
+run_helper set-charge 60
+expect_code "a 0644 charge limit accepts the write" 0 "$code"
+expect_value "the read-back confirms the new value" 60 "$THR"
 
 # 4b. a read-only end_threshold must not hide a writable stop_threshold
 reset
@@ -115,6 +124,26 @@ run_helper set-charge 60
 expect_code "a writable stop_threshold is used" 0 "$code"
 expect_value "the stop_threshold received the value" 60 "$STOP"
 expect_value "the read-only end_threshold is untouched" 100 "$THR"
+
+# 4c. a write that cannot be read back is not reported as success
+reset
+chmod 0200 "$THR"   # writable but unreadable: the verification cannot pass
+run_helper set-charge 60
+expect_code "a write that cannot be verified fails" 4 "$code"
+expect_contains "the unverified write says what happened" \
+                "did not keep the value" "$root/err"
+chmod 0644 "$THR"
+expect_value "the value itself was written before the check" 60 "$THR"
+
+# 4d. a read-only gpu_mux_mode stays protected by the mode check
+reset
+printf '1\n' > "$WMI/gpu_mux_mode"
+chmod 0444 "$WMI/gpu_mux_mode"
+run_helper set-gpu-mux 0
+expect_code "a read-only gpu_mux_mode is refused" 1 "$code"
+expect_contains "the read-only gpu_mux_mode reason is named" \
+                "no writable gpu_mux_mode file" "$root/err"
+expect_value "the read-only gpu_mux_mode is untouched" 1 "$WMI/gpu_mux_mode"
 
 # 5. both charge_mode files read-only: the helper says so instead of writing
 reset

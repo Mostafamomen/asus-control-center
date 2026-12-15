@@ -46,6 +46,11 @@ static GtkWidget *f_bat_health;
 static GtkWidget *f_lim_full, *f_lim_bal, *f_lim_life;
 static GtkWidget *f_bat_limit, *f_bat_pol;
 static GtkWidget *f_pol_std, *f_pol_bal, *f_pol_max;
+static GtkWidget *f_bat_spin;      /* busy indicator for battery writes   */
+static gint       s_bat_jobs = 0;  /* in-flight battery jobs (0 = idle)   */
+/* writability last read from the firmware; the radios are only enabled when
+ * the interface is writable AND no job is in flight */
+static gboolean   s_bat_lim_w = FALSE, s_bat_pol_w = FALSE;
 /* gpu page */
 static GtkWidget *f_gpu_name, *f_gpu_bar, *f_gpu_util, *f_gpu_temp;
 static GtkWidget *f_gpu_drv, *f_gpu_now, *f_gpu_vram, *f_gpu_power, *f_gpu_out;
@@ -252,12 +257,78 @@ eread_cb (GtkSwitch *sw, GParamSpec *ps, gpointer u)
 }
 
 /* ------------------------------------------------ battery page ------- */
+
+/* Re-gate the radios: enabled only for a writable firmware interface and
+ * only while no write is in flight (the polkit dialog freezes the loop, so
+ * a second click must be impossible even before it returns). */
+static void
+bat_lock (gboolean on)
+{
+  if (f_lim_life)
+    {
+      gtk_widget_set_sensitive (f_lim_life, on && s_bat_lim_w);
+      gtk_widget_set_sensitive (f_lim_bal,  on && s_bat_lim_w);
+      gtk_widget_set_sensitive (f_lim_full, on && s_bat_lim_w);
+    }
+  if (f_pol_std)
+    {
+      gtk_widget_set_sensitive (f_pol_std, on && s_bat_pol_w);
+      gtk_widget_set_sensitive (f_pol_bal, on && s_bat_pol_w);
+      gtk_widget_set_sensitive (f_pol_max, on && s_bat_pol_w);
+    }
+}
+
+/* Charge-limit and charging-policy writes follow the same deferred job
+ * pattern as the GPU and performance controls: paint the spinner first,
+ * run the (blocking, possibly polkit-prompting) helper call, then report
+ * and re-read the hardware. */
+typedef struct { gint value; gboolean policy; } BatJob;
+
+/* One place that ends a battery job: clear the spinner, unlock the radios
+ * and re-read the hardware. Refresh also consults s_bat_jobs, so a stale
+ * frame can never leave the page "busy" or dimmed after the job is done. */
+static void
+bat_job_end (void)
+{
+  if (s_bat_jobs > 0)
+    s_bat_jobs--;
+  if (s_bat_jobs == 0)
+    {
+      w_busy (f_bat_spin, FALSE);
+      bat_lock (TRUE);
+    }
+  acc_page_refresh (NULL);
+}
+
+static gboolean
+bat_apply_job (gpointer data)
+{
+  BatJob *j = (BatJob *) data;
+  battery_done (j->policy ? acc_ctl_set_charge_mode (j->value)
+                          : acc_ctl_set_charge (j->value),
+                j->policy);
+  bat_job_end ();
+  g_free (j);
+  return G_SOURCE_REMOVE;
+}
+
+static void
+bat_start_job (gint value, gboolean policy)
+{
+  s_bat_jobs++;
+  bat_lock (FALSE);
+  w_busy (f_bat_spin, TRUE);
+  BatJob *j = g_new0 (BatJob, 1);
+  j->value = value;
+  j->policy = policy;
+  g_timeout_add (80, bat_apply_job, j);
+}
+
 static void
 limit_cb (GtkCheckButton *b, gpointer pct){
   if (s_sync || !gtk_check_button_get_active (b))
     return;
-  battery_done (acc_ctl_set_charge ((int) (gintptr) pct), FALSE);
-  acc_page_refresh (NULL);
+  bat_start_job ((int) (gintptr) pct, FALSE);
 }
 
 /* charging policy: the same verified helper path as the charge limit */
@@ -266,8 +337,7 @@ policy_cb (GtkCheckButton *b, gpointer mode)
 {
   if (s_sync || !gtk_check_button_get_active (b))
     return;
-  battery_done (acc_ctl_set_charge_mode ((int) (gintptr) mode), TRUE);
-  acc_page_refresh (NULL);
+  bat_start_job ((int) (gintptr) mode, TRUE);
 }
 
 GtkWidget *
@@ -315,7 +385,13 @@ acc_page_bat (AccUI *u)
   {
     GtkWidget *ctl = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_set_hexpand (ctl, TRUE);
-    gtk_box_append (GTK_BOX (ctl), w_lbl (acc_tr (ACC_T_LIMIT_SET), "dim", 0));
+    GtkWidget *setrow = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *setlbl = w_lbl (acc_tr (ACC_T_LIMIT_SET), "dim", 0);
+    gtk_widget_set_hexpand (setlbl, TRUE);
+    gtk_box_append (GTK_BOX (setrow), setlbl);
+    f_bat_spin = w_spin ();
+    gtk_box_append (GTK_BOX (setrow), f_bat_spin);
+    gtk_box_append (GTK_BOX (ctl), setrow);
     GtkWidget *limrow = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_set_homogeneous (GTK_BOX (limrow), TRUE);
     f_lim_life = gtk_check_button_new_with_label (acc_tr (ACC_T_LIMIT_LIFE));
@@ -344,14 +420,9 @@ acc_page_bat (AccUI *u)
      * attribute → no write, so no clickable card */
     gboolean any_readonly = FALSE;
     gchar *limf = acc_dev_charge_limit_file ();
-    gboolean lim_w = limf && acc_dev_file_root_writable (limf);
-    if (!lim_w)
-      {
-        gtk_widget_set_sensitive (f_lim_life, FALSE);
-        gtk_widget_set_sensitive (f_lim_bal,  FALSE);
-        gtk_widget_set_sensitive (f_lim_full, FALSE);
-        any_readonly = limf != NULL;
-      }
+    s_bat_lim_w = limf && acc_dev_file_root_writable (limf);
+    if (!s_bat_lim_w)
+      any_readonly = limf != NULL;
     g_free (limf);
     gtk_box_append (GTK_BOX (ctl), limrow);
     gtk_box_append (GTK_BOX (ctl), w_row (acc_tr (ACC_T_LIMIT_CUR), &f_bat_limit));
@@ -381,14 +452,12 @@ acc_page_bat (AccUI *u)
         gtk_box_append (GTK_BOX (prow), pbtn[i]);
       }
     gchar *polf = acc_dev_wmi_file ("charge_mode");
-    gboolean pol_w = polf && acc_dev_file_root_writable (polf);
-    if (!pol_w)
-      {
-        for (guint i = 0; i < G_N_ELEMENTS (pbtn); i++)
-          gtk_widget_set_sensitive (pbtn[i], FALSE);
-        any_readonly = any_readonly || polf != NULL;
-      }
+    s_bat_pol_w = polf && acc_dev_file_root_writable (polf);
+    if (!s_bat_pol_w)
+      any_readonly = any_readonly || polf != NULL;
     g_free (polf);
+    /* one gate for both groups: writable firmware and no job in flight */
+    bat_lock (s_bat_jobs == 0);
     gtk_box_append (GTK_BOX (ctl), prow);
     if (any_readonly)
       gtk_box_append (GTK_BOX (ctl),
@@ -1659,7 +1728,7 @@ refresh_battery (void)
 
       gchar *thrf = acc_dev_charge_limit_file ();
       int thr = thrf ? acc_read_int (thrf, -1) : -1;
-      gboolean lim_w = thrf && acc_dev_file_root_writable (thrf);
+      s_bat_lim_w = thrf && acc_dev_file_root_writable (thrf);
       g_free (thrf);
       /* one mapping for the radios and the "Active limit" row; an
        * unreadable value (-1) matches no preset and fakes nothing */
@@ -1680,12 +1749,6 @@ refresh_battery (void)
           gtk_check_button_set_active (GTK_CHECK_BUTTON (f_lim_life), FALSE);
           break;
         }
-      if (f_lim_life)
-        {
-          gtk_widget_set_sensitive (f_lim_life, lim_w);
-          gtk_widget_set_sensitive (f_lim_bal,  lim_w);
-          gtk_widget_set_sensitive (f_lim_full, lim_w);
-        }
       /* the kernel uses 0 for "no limit", which is a full charge */
       int shown = thr == 0 ? 100 : thr;
       gtk_label_set_text (GTK_LABEL (f_bat_limit),
@@ -1694,7 +1757,7 @@ refresh_battery (void)
                           : "—");
       gchar *polf = acc_dev_wmi_file ("charge_mode");
       int pol = polf ? acc_read_int (polf, -1) : -1;
-      gboolean pol_w = polf && acc_dev_file_root_writable (polf);
+      s_bat_pol_w = polf && acc_dev_file_root_writable (polf);
       g_free (polf);
       gtk_label_set_text (GTK_LABEL (f_bat_pol),
                           pol == 0 ? acc_tr (ACC_T_POL_STD)
@@ -1702,13 +1765,13 @@ refresh_battery (void)
                           : pol == 2 ? acc_tr (ACC_T_POL_MAX) : "—");
       if (f_pol_std)
         {
-          gtk_widget_set_sensitive (f_pol_std, pol_w);
-          gtk_widget_set_sensitive (f_pol_bal, pol_w);
-          gtk_widget_set_sensitive (f_pol_max, pol_w);
           gtk_check_button_set_active (GTK_CHECK_BUTTON (f_pol_std), pol == 0);
           gtk_check_button_set_active (GTK_CHECK_BUTTON (f_pol_bal), pol == 1);
           gtk_check_button_set_active (GTK_CHECK_BUTTON (f_pol_max), pol == 2);
         }
+      /* both writability flags are fresh: re-gate once, keeping any
+       * in-flight job's lock */
+      bat_lock (s_bat_jobs == 0);
     }
 
 }
@@ -2180,6 +2243,9 @@ acc_page_teardown (void)
   f_bat_status = f_bat_whnow = f_bat_whf = f_bat_cyc = NULL;
   f_bat_health = NULL;
   f_lim_full = f_lim_bal = f_lim_life = NULL;
+  f_bat_spin = NULL;
+  s_bat_jobs = 0;
+  s_bat_lim_w = s_bat_pol_w = FALSE;
   f_bat_limit = f_bat_pol = NULL;
   f_pol_std = f_pol_bal = f_pol_max = NULL;
   f_gpu_name = f_gpu_bar = f_gpu_util = f_gpu_temp = NULL;

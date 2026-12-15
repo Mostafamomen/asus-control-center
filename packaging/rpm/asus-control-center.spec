@@ -1,6 +1,6 @@
 Name:           asus-control-center
 Version:        1.3.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Battery, performance, GPU and display controls for ASUS laptops
 
 License:        GPL-3.0-or-later

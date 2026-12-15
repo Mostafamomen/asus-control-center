@@ -672,6 +672,39 @@ unit_checks (void)
   expect (g_strcmp0 (acc_ctl_exit_reason (1),
                      "the helper is not installed or the setting is read-only") == 0,
           "exit 1 names a missing or read-only interface");
+  {
+    /* Regression guard for the battery controls: an authorization failure
+     * (pkexec 126/127) must never be reported as a firmware refusal or a
+     * read-only interface, and each outcome needs its own reason so the
+     * user is told what really happened. */
+    const int codes[] = { 1, 4, 126, 127 };
+    gboolean distinct = TRUE, all_named = TRUE;
+    for (guint i = 0; i < G_N_ELEMENTS (codes); i++)
+      {
+        const gchar *ri = acc_ctl_exit_reason (codes[i]);
+        if (!ri || !*ri)
+          all_named = FALSE;
+        for (guint k = i + 1; k < G_N_ELEMENTS (codes); k++)
+          if (g_strcmp0 (ri, acc_ctl_exit_reason (codes[k])) == 0)
+            distinct = FALSE;
+      }
+    expect (all_named, "every battery outcome (1, 4, 126, 127) has a reason");
+    expect (distinct,
+            "read-only, firmware, dismissed and uncompleted stay distinct");
+    expect (strstr (acc_ctl_exit_reason (127), "authorization") != NULL,
+            "exit 127 is an authorization outcome");
+    expect (strstr (acc_ctl_exit_reason (126), "dismissed") != NULL,
+            "exit 126 says the prompt was dismissed");
+    expect (strstr (acc_ctl_exit_reason (4), "firmware") != NULL,
+            "exit 4 is blamed on the firmware");
+    expect (strstr (acc_ctl_exit_reason (1), "read-only") != NULL,
+            "exit 1 mentions the read-only interface");
+    expect (acc_ctl_exit_reason (199) != NULL
+            && g_strcmp0 (acc_ctl_exit_reason (199),
+                          acc_ctl_exit_reason (127)) != 0,
+            "an unknown code keeps its own generic reason");
+  }
+
   expect (acc_ctl_last_error ()[0] == '\0',
           "no error is reported before the first write");
 
