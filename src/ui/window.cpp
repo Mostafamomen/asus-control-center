@@ -19,7 +19,10 @@
 #include "mcui.h"
 #include "login.h"
 #include "../i18n/i18n.h"
+#include "../probe/battery.h"
+#include "../probe/cpuinfo.h"
 #include "../probe/devs.h"
+#include "../probe/hwmon.h"
 #include "../probe/dmi.h"
 #include "../probe/probe.h"
 #include "../user/user.h"
@@ -348,6 +351,8 @@ acc_ui_nav_to (const gchar *page)
   if (g_stack)
     gtk_stack_set_visible_child_name (GTK_STACK (g_stack), target);
   nav_select (target);
+  /* the section just opened may have been hidden for a long time */
+  acc_ui_refresh ();
 }
 
 /* Load the stylesheet matching the saved light/dark preference from the
@@ -708,6 +713,45 @@ capture_pages (const gchar *dir)
     }
 }
 
+/* The refresh loop exists only while the window is on screen: minimising,
+ * hiding or closing it stops the timer, showing it starts it again. */
+static guint s_tick = 0;
+
+static gboolean
+tick_cb (gpointer user)
+{
+  (void) user;
+  acc_ui_refresh ();
+  return G_SOURCE_CONTINUE;
+}
+
+static void
+tick_update (void)
+{
+  gboolean on = g_root && gtk_widget_get_mapped (g_root);
+  if (on && !s_tick)
+    s_tick = g_timeout_add_seconds (2, tick_cb, NULL);
+  else if (!on && s_tick)
+    {
+      g_source_remove (s_tick);
+      s_tick = 0;
+    }
+}
+
+static void
+tick_map_cb (GtkWidget *w, gpointer d)
+{
+  (void) w; (void) d;
+  tick_update ();
+}
+
+static void
+tick_unmap_cb (GtkWidget *w, gpointer d)
+{
+  (void) w; (void) d;
+  tick_update ();
+}
+
 void
 acc_ui_boot (GtkApplication *app)
 {
@@ -939,6 +983,8 @@ acc_ui_boot (GtkApplication *app)
   gtk_stack_add_named (GTK_STACK (stack), acc_health_page (ui), "health");
   gtk_stack_add_named (GTK_STACK (stack), acc_controls_page (ui), "controls");
   gtk_stack_add_named (GTK_STACK (stack), acc_scans_page (ui), "scans");
+  g_signal_connect (g_root, "map", G_CALLBACK (tick_map_cb), NULL);
+  g_signal_connect (g_root, "unmap", G_CALLBACK (tick_unmap_cb), NULL);
   gtk_stack_set_visible_child_name (GTK_STACK (stack), "home");
   /* secondary page, reachable from the header menu only */
   gtk_stack_add_named (GTK_STACK (stack), acc_page_settings (ui), "settings");
@@ -1035,6 +1081,11 @@ acc_ui_root (void)
 void
 acc_ui_destroy (void)
 {
+  if (s_tick)
+    {
+      g_source_remove (s_tick);
+      s_tick = 0;
+    }
   acc_home_teardown ();
   acc_health_teardown ();
   acc_page_teardown ();
@@ -1056,6 +1107,15 @@ acc_ui_destroy (void)
   ui = NULL;
 }
 
+gboolean
+acc_ui_section_visible (const gchar *name)
+{
+  if (!g_stack || !name)
+    return TRUE;   /* nothing built yet: do not hide anything */
+  return g_strcmp0 (gtk_stack_get_visible_child_name (GTK_STACK (g_stack)),
+                    name) == 0;
+}
+
 void
 acc_ui_refresh (void)
 {
@@ -1066,8 +1126,21 @@ acc_ui_refresh (void)
   if (s_refreshed && !gtk_widget_get_mapped (g_root))
     return;
   ui->syncing = TRUE;
-  acc_page_refresh (NULL);
-  acc_home_refresh ();
+  /* one snapshot per tick, as before */
+  battery_invalidate ();
+  hwmon_invalidate ();
+  cpuinfo_invalidate ();
+  /* Only the section on screen does periodic work. Hidden pages keep
+   * their last values and are refreshed the moment they are shown. */
+  if (acc_ui_section_visible ("home"))
+    acc_home_refresh ();
+  else if (acc_ui_section_visible ("health")
+           || acc_ui_section_visible ("scans"))
+    ;   /* both only run on request: nothing to poll */
+  else
+    acc_page_refresh (NULL);   /* controls and settings */
   ui->syncing = FALSE;
   s_refreshed = TRUE;
 }
+
+

@@ -17,15 +17,53 @@
 #include "../i18n/i18n.h"
 #include <adwaita.h>
 
-/* the six groups, in the order the product presents them */
+/* the eight groups, in the order the product presents them */
 #define CONTROLS_COUNT 8
 
 static GtkStack *s_stack = NULL;
+static AccUI    *s_ui = NULL;
+/* a group is built the first time it is opened and then kept, so
+ * switching back is free and a group's state survives navigation */
+static GtkWidget *s_built[CONTROLS_COUNT] = { NULL };
 
 static const gchar *const s_pages[CONTROLS_COUNT] = {
   "battery", "performance", "gpu", "display", "keyboard", "touchpad",
   "apps", "device"
 };
+
+static GtkWidget *
+build_page (guint i)
+{
+  switch (i)
+    {
+    case 0: return acc_page_bat (s_ui);
+    case 1: return acc_page_perf (s_ui);
+    case 2: return acc_page_gpu (s_ui);
+    case 3: return acc_page_disp (s_ui);
+    case 4: return acc_page_kbd (s_ui);
+    case 5: return acc_page_touchpad (s_ui);
+    case 6: return acc_apps_page ();
+    case 7: return acc_device_page ();
+    default: return NULL;
+    }
+}
+
+/* Build a group on first use. Nothing else is built: a page that was never
+ * opened costs no memory and runs no probe. */
+static gboolean
+ensure_page (guint i)
+{
+  if (i >= CONTROLS_COUNT || !s_stack)
+    return FALSE;
+  if (s_built[i])
+    return TRUE;
+  GtkWidget *w = build_page (i);
+  if (!w)
+    return FALSE;
+  s_built[i] = w;
+  gtk_stack_add_named (s_stack, w, s_pages[i]);
+  return TRUE;
+}
 
 GtkWidget *
 acc_controls_page (AccUI *u)
@@ -46,15 +84,11 @@ acc_controls_page (AccUI *u)
   gtk_widget_set_hexpand (stack, TRUE);
   gtk_box_append (GTK_BOX (root), stack);
 
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_bat (u), "battery");
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_perf (u), "performance");
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_gpu (u), "gpu");
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_disp (u), "display");
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_kbd (u), "keyboard");
-  gtk_stack_add_named (GTK_STACK (stack), acc_page_touchpad (u), "touchpad");
-  gtk_stack_add_named (GTK_STACK (stack), acc_apps_page (), "apps");
-  gtk_stack_add_named (GTK_STACK (stack), acc_device_page (), "device");
-  gtk_stack_set_visible_child_name (GTK_STACK (stack), "battery");
+  s_ui = u;
+  /* only the group that is shown first is built here; the others are
+   * built the first time the user opens them (ensure_page) */
+  ensure_page (0);
+  gtk_stack_set_visible_child_name (GTK_STACK (stack), s_pages[0]);
 
   return root;
 }
@@ -76,6 +110,8 @@ acc_controls_select (const gchar *page)
     {
       if (g_strcmp0 (name, s_pages[i]) != 0)
         continue;
+      if (!ensure_page (i))
+        return FALSE;
       gtk_stack_set_visible_child_name (s_stack, s_pages[i]);
       /* the hidden pages are not refreshed; make the shown one current */
       if (acc_ui_root ())
@@ -94,6 +130,9 @@ acc_controls_tab (void)
 void
 acc_controls_teardown (void)
 {
+  for (guint i = 0; i < CONTROLS_COUNT; i++)
+    s_built[i] = NULL;
+  s_ui = NULL;
   acc_apps_page_teardown ();
   acc_device_teardown ();
   s_stack = NULL;

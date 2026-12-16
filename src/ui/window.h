@@ -19,7 +19,9 @@ typedef struct
 
 void        acc_ui_boot (GtkApplication *app);   /* creates window */
 void        acc_ui_apply_theme (void);           /* load skin CSS now  */
-void        acc_ui_refresh (void);               /* read probes -> widgets */
+void        acc_ui_refresh (void);
+/* TRUE while the named top-level section is the one on screen */
+gboolean    acc_ui_section_visible (const gchar *name);               /* read probes -> widgets */
 void        acc_ui_destroy (void);               /* close window (lang swap) */
 void        acc_ui_toast (const gchar *msg);     /* transient notice */
 void        acc_ui_nav_to (const gchar *page);   /* change stack page */

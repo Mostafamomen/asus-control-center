@@ -4,8 +4,13 @@
 #include "commands.h"
 #include "agentproto.h"
 
+#include <gio/gio.h>
 #include <string.h>
 #include <sys/wait.h>
+
+/* Every fixed host command gets a deadline: a stuck tool must never
+ * freeze the UI forever. */
+#define ACC_CMD_TIMEOUT_S 15
 
 /* ------------------------------------------------------------------ table */
 
@@ -423,27 +428,73 @@ acc_command_run_local (AccCommand id, const gchar *arg,
     }
 
   GError *e = NULL;
-  gint status = 0;
-  gchar *o = NULL;
-  gboolean ok = g_spawn_sync (NULL, argv, NULL, (GSpawnFlags) 0,
-                              NULL, NULL, &o, NULL, &status, &e);
+  gchar *o = NULL, *er = NULL;
+  GSubprocess *p = g_subprocess_newv ((const gchar *const *) argv,
+    (GSubprocessFlags) (G_SUBPROCESS_FLAGS_STDOUT_PIPE
+                        | G_SUBPROCESS_FLAGS_STDERR_PIPE), &e);
   g_strfreev (argv);
-
-  if (!ok)
+  if (!p)
     {
       if (err)
         *err = g_strdup (e ? e->message : "could not run the command");
       g_clear_error (&e);
-      g_free (o);
       return FALSE;
     }
-  g_clear_error (&e);
+
+  /* Hard deadline. On timeout the child is cancelled, killed and reaped
+   * here, on every path, so no zombie or orphan is left behind. */
+  GCancellable *c = g_cancellable_new ();
+  guint src = g_timeout_add_seconds (ACC_CMD_TIMEOUT_S, +[] (gpointer d) -> gboolean {
+    g_cancellable_cancel (G_CANCELLABLE (d));
+    return G_SOURCE_REMOVE;
+  }, c);
+  gboolean ok = g_subprocess_communicate_utf8 (p, NULL, c, &o, &er, &e);
+  if (src)
+    g_source_remove (src);
+
+  if (!ok && g_cancellable_is_cancelled (c))
+    {
+      g_subprocess_force_exit (p);
+      g_subprocess_wait (p, NULL, NULL);   /* reap it */
+      if (err)
+        *err = g_strdup_printf ("the command did not answer within %d s",
+                                ACC_CMD_TIMEOUT_S);
+      if (exit_code)
+        *exit_code = 124;
+      g_free (o);
+      g_free (er);
+      g_object_unref (c);
+      g_object_unref (p);
+      g_clear_error (&e);
+      return FALSE;
+    }
+  if (!ok)
+    {
+      if (err)
+        *err = g_strdup (e ? e->message : "could not run the command");
+      g_free (o);
+      g_free (er);
+      g_object_unref (c);
+      g_object_unref (p);
+      g_clear_error (&e);
+      return FALSE;
+    }
+
+  gint code = -1;
+  if (g_subprocess_get_if_exited (p))
+    code = g_subprocess_get_exit_status (p) & 0xff;
+  else if (g_subprocess_get_if_signaled (p))
+    code = 128 + g_subprocess_get_term_sig (p);
 
   if (exit_code)
-    *exit_code = WIFEXITED (status) ? WEXITSTATUS (status) : -1;
+    *exit_code = code;
   if (out)
     *out = o;
   else
     g_free (o);
+  g_free (er);
+  g_object_unref (c);
+  g_object_unref (p);
+  g_clear_error (&e);
   return TRUE;
 }

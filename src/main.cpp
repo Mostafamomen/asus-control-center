@@ -37,16 +37,6 @@
 
 #define APP_ID "io.github.asuscontrolcenter.AsusControlCenter"
 
-static guint refresh_src = 0;
-
-static gboolean
-refresh_tick (gpointer user)
-{
-  (void) user;
-  acc_ui_refresh ();
-  return G_SOURCE_CONTINUE;
-}
-
 /* ----------------------------------------------------- spec report ---- */
 /* `--specs` (also `--self-test`) prints the full hardware picture and
  * which controls this exact machine supports. Read-only: nothing is
@@ -465,10 +455,6 @@ on_activate (GtkApplication *app, gpointer user)
   else
     acc_login_show (app);       /* it calls acc_ui_boot() on success */
 
-  /* dashboard refresh loop: cheap read-only sysfs/GSettings probes.
-   * It no-ops until the dashboard window exists. */
-  if (!refresh_src)
-    refresh_src = g_timeout_add_seconds (2, refresh_tick, NULL);
 }
 
 static void
@@ -476,11 +462,7 @@ on_shutdown (GtkApplication *app, gpointer user)
 {
   (void) app;
   (void) user;
-  if (refresh_src)
-    {
-      g_source_remove (refresh_src);
-      refresh_src = 0;
-    }
+
   acc_brightness_shutdown ();
 }
 
